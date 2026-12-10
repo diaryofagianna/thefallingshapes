@@ -15,6 +15,8 @@ export function useAccessibleDialog(
   dialogRef: RefObject<HTMLElement | null>
 ) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) {
@@ -40,7 +42,7 @@ export function useAccessibleDialog(
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -76,5 +78,5 @@ export function useAccessibleDialog(
         previousFocusRef.current.focus();
       }
     };
-  }, [dialogRef, onClose, open]);
+  }, [dialogRef, open]);
 }

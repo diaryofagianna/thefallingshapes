@@ -213,3 +213,75 @@ test('restarting during an active line clear cancels pending clear and resets cl
   assert.equal(state.lines, 0);
   assert.equal(state.score, 0);
 });
+
+test('O-piece rotation does not stall lock delay and airborne-to-grounded transitions preserve lockResets', () => {
+  let { state } = startGameSession('marathon', 1, fixedRng);
+  state.currentPiece = { ...createPiece('O'), x: 4, y: BOARD_HEIGHT - 2 };
+  ({ state } = tickGameSession(state, 300, 380, fixedRng));
+  assert.equal(state.lockTimerMs, 300);
+
+  // Rotating grounded O piece must not reset lockTimerMs or consume lockResets
+  const rotO = rotateSessionPiece(state, 1);
+  state = rotO.state;
+  assert.equal(rotO.events.rotated, undefined);
+  assert.equal(state.lockTimerMs, 300);
+  assert.equal(state.lockResets, 0);
+
+  // Moving from airborne onto a ledge must not burn a lock reset
+  state.currentPiece = { ...createPiece('T'), x: 3, y: BOARD_HEIGHT - 3 };
+  state.board[BOARD_HEIGHT - 1][4] = 'i';
+  // Left of x=4 is open below, shifting right makes T grounded over [BOARD_HEIGHT-1][4]
+  state.currentPiece = { ...createPiece('O'), x: 1, y: BOARD_HEIGHT - 3 };
+  ({ state } = moveSessionPiece(state, 1)); // now x=2 (columns 2..3), still ungrounded
+  assert.equal(state.lockResets, 0);
+  ({ state } = moveSessionPiece(state, 1)); // now x=3 (columns 3..4), resting on [19][4]
+  assert.equal(state.lockResets, 0);
+
+  // Moving off the ledge clears stale lockTimerMs immediately
+  state.lockTimerMs = 420;
+  ({ state } = moveSessionPiece(state, -1)); // ungrounded again
+  assert.equal(state.lockTimerMs, 0);
+});
+
+test('tickGameSession carries gravity overshoot and advances multiple rows when dtMs exceeds 2x dropInterval', () => {
+  let { state } = startGameSession('marathon', 5, fixedRng); // dropInterval < 1000
+  const startY = state.currentPiece!.y;
+  const interval = state.dropInterval;
+
+  ({ state } = tickGameSession(state, interval * 2 + 25, 380, fixedRng));
+  assert.equal(state.currentPiece?.y, startY + 2);
+  assert.equal(state.dropCounterMs, 25);
+});
+
+test('holdSessionPiece resets timers on blocked gameover and locking entirely above skyline ends the game', () => {
+  let { state } = startGameSession('marathon', 1, fixedRng);
+  // Block spawn zone so hold triggers gameover
+  for (let x = 3; x <= 6; x++) {
+    state.board[0][x] = 'j';
+    state.board[1][x] = 'j';
+  }
+  state.lockTimerMs = 350;
+  state.lockResets = 4;
+  state.dropCounterMs = 90;
+  const blocked = holdSessionPiece(state, fixedRng);
+  assert.equal(blocked.state.status, 'gameover');
+  assert.equal(blocked.events.gameOver, true);
+  assert.equal(blocked.state.lockTimerMs, 0);
+  assert.equal(blocked.state.lockResets, 0);
+  assert.equal(blocked.state.dropCounterMs, 0);
+
+  // Locking with every filled cell above row 0 triggers lock-out gameover
+  let { state: lockOutState } = startGameSession('marathon', 1, fixedRng);
+  lockOutState.board[0][4] = 'i';
+  lockOutState.board[0][5] = 'i';
+  lockOutState.board[0][6] = 'i';
+  lockOutState.currentPiece = {
+    ...createPiece('T'),
+    x: 4,
+    y: -2, // row 0 is at y=-2, row 1 is at y=-1 (all < 0), resting on row 0
+  };
+  lockOutState.lockTimerMs = 490;
+  const lockedOut = tickGameSession(lockOutState, 20, 380, fixedRng);
+  assert.equal(lockedOut.state.status, 'gameover');
+  assert.equal(lockedOut.events.gameOver, true);
+});

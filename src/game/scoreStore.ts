@@ -70,6 +70,7 @@ export function loadSettings(storage?: StorageLike): GameSettings {
           : defaults.volume,
       startLevel:
         typeof parsed.startLevel === 'number' &&
+        Number.isInteger(parsed.startLevel) &&
         parsed.startLevel >= 1 &&
         parsed.startLevel <= 5
           ? parsed.startLevel

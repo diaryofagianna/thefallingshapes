@@ -159,7 +159,9 @@ export function clonePiece(piece: Piece): Piece {
 export function createBag(rng: () => number = Math.random): TetrominoType[] {
   const bag = [...TETROMINO_KEYS];
   for (let i = bag.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
+    const raw = rng();
+    const clamped = Number.isFinite(raw) ? Math.min(0.999999999999, Math.max(0, raw)) : 0;
+    const j = Math.floor(clamped * (i + 1));
     [bag[i], bag[j]] = [bag[j], bag[i]];
   }
   return bag;
@@ -221,10 +223,12 @@ export function isPieceGrounded(board: BoardGrid, piece: Piece): boolean {
 
 export function calculateGhostPiece(board: BoardGrid, piece: Piece): Piece {
   const ghost = clonePiece(piece);
-  while (!checkCollision(board, ghost)) {
+  if (checkCollision(board, ghost)) {
+    return ghost;
+  }
+  while (!checkCollision(board, { ...ghost, y: ghost.y + 1 })) {
     ghost.y++;
   }
-  ghost.y--;
   return ghost;
 }
 
@@ -431,7 +435,7 @@ export function calculateClearMetrics({
   const level =
     mode === 'zen'
       ? startLevel
-      : Math.max(startLevel, Math.floor(lines / 10) + 1);
+      : Math.max(1, startLevel + Math.floor(lines / 10));
   const dropInterval = getDropInterval(level, mode);
   const leveledUp = level > currentLevel;
 

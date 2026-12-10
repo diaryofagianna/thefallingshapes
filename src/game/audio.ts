@@ -36,7 +36,7 @@ export class AudioEngine {
   public play(type: SoundEffect): void {
     if (!this.enabled || this.volume <= 0) return;
     this.resume();
-    if (!this.ctx) return;
+    if (!this.ctx || this.ctx.state !== 'running') return;
 
     const ctx = this.ctx;
     const now = ctx.currentTime;
@@ -56,12 +56,16 @@ export class AudioEngine {
       gain.connect(ctx.destination);
       osc.type = oscType;
       osc.frequency.setValueAtTime(freq, now + offset);
-      if (freqEnd !== undefined) {
+      if (freqEnd !== undefined && freqEnd > 0) {
         osc.frequency.exponentialRampToValueAtTime(freqEnd, now + offset + duration);
       }
       const peak = Math.max(0.002, baseVolume * volScale);
       gain.gain.setValueAtTime(peak, now + offset);
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + duration);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
       osc.start(now + offset);
       osc.stop(now + offset + duration);
     };

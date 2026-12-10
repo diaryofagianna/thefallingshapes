@@ -269,4 +269,33 @@ test('calculateClearMetrics awards combo, back-to-back fourfold bonuses, and kee
   assert.equal(zen.level, 2);
   assert.equal(zen.leveledUp, false);
   assert.equal(zen.dropInterval, getDropInterval(2, 'zen'));
+
+  // Marathon starting at pace 5 advances to pace 6 upon reaching 10 lines
+  const marathonPace5 = calculateClearMetrics({
+    linesCleared: 2,
+    currentScore: 0,
+    currentLines: 8,
+    currentLevel: 5,
+    combo: 0,
+    backToBack: false,
+    mode: 'marathon',
+    startLevel: 5,
+  });
+  assert.equal(marathonPace5.lines, 10);
+  assert.equal(marathonPace5.level, 6);
+  assert.equal(marathonPace5.leveledUp, true);
+});
+
+test('calculateGhostPiece never moves upward when piece is already colliding and createBag clamps out-of-range RNG', () => {
+  const board = createEmptyBoard();
+  board[5][4] = 't';
+  const overlapping = { ...createPiece('O'), x: 4, y: 4 };
+  assert.equal(checkCollision(board, overlapping), true);
+  const ghost = calculateGhostPiece(board, overlapping);
+  assert.equal(ghost.y, 4);
+
+  const highBag = createBag(() => 1);
+  assert.equal(highBag.length, 7);
+  assert.equal(new Set(highBag).size, 7);
+  assert.ok(highBag.every((t) => Boolean(t)));
 });

@@ -203,10 +203,20 @@ export function setSessionPaused(
 }
 
 function withGroundedLockReset(state: GameSessionState, nextPiece: Piece): GameSessionState {
-  if (
-    isPieceGrounded(state.board, nextPiece) &&
-    state.lockResets < MAX_LOCK_RESETS
-  ) {
+  const wasGrounded = state.currentPiece
+    ? isPieceGrounded(state.board, state.currentPiece)
+    : false;
+  const nowGrounded = isPieceGrounded(state.board, nextPiece);
+
+  if (!nowGrounded) {
+    return {
+      ...state,
+      currentPiece: nextPiece,
+      lockTimerMs: 0,
+    };
+  }
+
+  if (wasGrounded && state.lockResets < MAX_LOCK_RESETS) {
     return {
       ...state,
       currentPiece: nextPiece,
@@ -214,6 +224,7 @@ function withGroundedLockReset(state: GameSessionState, nextPiece: Piece): GameS
       lockResets: state.lockResets + 1,
     };
   }
+
   return {
     ...state,
     currentPiece: nextPiece,
@@ -256,7 +267,12 @@ export function rotateSessionPiece(
     return { state, events: {} };
   }
   const rotated = tryRotateSRS(state.board, state.currentPiece, direction);
-  if (!rotated) {
+  if (
+    !rotated ||
+    (rotated.x === state.currentPiece.x &&
+      rotated.y === state.currentPiece.y &&
+      rotated.rotation === state.currentPiece.rotation)
+  ) {
     return { state, events: {} };
   }
   return {
@@ -269,7 +285,7 @@ export function holdSessionPiece(
   state: GameSessionState,
   rng: () => number = Math.random
 ): { state: GameSessionState; events: SessionEvents } {
-  if (isInputBlocked(state) || !state.currentPiece) {
+  if (isInputBlocked(state) || !state.currentPiece || !state.canHold) {
     return { state, events: {} };
   }
   let queue = [...state.queue];
@@ -297,13 +313,12 @@ export function holdSessionPiece(
         heldType: result.nextHeld,
         canHold: false,
         status: 'gameover',
+        lockTimerMs: 0,
+        lockResets: 0,
+        dropCounterMs: 0,
       },
       events: { gameOver: true },
     };
-  }
-
-  if (result.nextCurrent === state.currentPiece) {
-    return { state, events: {} };
   }
 
   return {
@@ -329,6 +344,32 @@ export function lockCurrentSessionPiece(
   const piece = state.currentPiece;
   if (!piece) {
     return { state, events: {} };
+  }
+
+  let hasVisibleCell = false;
+  for (let py = 0; py < piece.shape.length; py++) {
+    for (let px = 0; px < piece.shape[py].length; px++) {
+      if (piece.shape[py][px] && piece.y + py >= 0) {
+        hasVisibleCell = true;
+        break;
+      }
+    }
+    if (hasVisibleCell) break;
+  }
+
+  if (!hasVisibleCell) {
+    return {
+      state: {
+        ...state,
+        currentPiece: null,
+        canHold: false,
+        status: 'gameover',
+        lockTimerMs: 0,
+        lockResets: 0,
+        dropCounterMs: 0,
+      },
+      events: { landedPiece: piece, gameOver: true },
+    };
   }
 
   const merged = mergePiece(state.board, piece);
@@ -516,26 +557,60 @@ export function tickGameSession(
     };
   }
 
-  const nextDropCounter = state.dropCounterMs + dtMs;
-  if (nextDropCounter >= state.dropInterval) {
-    const stepped = softDropSession(
-      {
+  let remainingCounter = state.dropCounterMs + dtMs;
+  if (remainingCounter < state.dropInterval) {
+    return {
+      state: {
         ...state,
         lockTimerMs: 0,
+        dropCounterMs: remainingCounter,
+      },
+      events: {},
+    };
+  }
+
+  let nextState: GameSessionState = {
+    ...state,
+    lockTimerMs: 0,
+    dropCounterMs: 0,
+  };
+  let lastEvents: SessionEvents = {};
+
+  while (
+    remainingCounter >= nextState.dropInterval &&
+    nextState.currentPiece &&
+    !isPieceGrounded(nextState.board, nextState.currentPiece)
+  ) {
+    remainingCounter -= nextState.dropInterval;
+    const stepped = softDropSession(nextState, false);
+    if (stepped.state === nextState) {
+      break;
+    }
+    nextState = stepped.state;
+    lastEvents = { ...lastEvents, ...stepped.events };
+  }
+
+  if (nextState.currentPiece && isPieceGrounded(nextState.board, nextState.currentPiece)) {
+    const leftoverAfterLanding = Math.min(remainingCounter, LOCK_DELAY_MS);
+    if (leftoverAfterLanding >= LOCK_DELAY_MS) {
+      return lockCurrentSessionPiece(nextState, rng);
+    }
+    return {
+      state: {
+        ...nextState,
+        lockTimerMs: leftoverAfterLanding,
         dropCounterMs: 0,
       },
-      false
-    );
-    return stepped;
+      events: lastEvents,
+    };
   }
 
   return {
     state: {
-      ...state,
-      lockTimerMs: 0,
-      dropCounterMs: nextDropCounter,
+      ...nextState,
+      dropCounterMs: remainingCounter,
     },
-    events: {},
+    events: lastEvents,
   };
 }
 

@@ -102,6 +102,7 @@ export default function App() {
   );
   const modeRef = useRef<GameMode>('marathon');
   const playTrackerRef = useRef(createActivePlayTracker());
+  const runRecordedRef = useRef<boolean>(false);
   const effectIdRef = useRef<number>(1);
   const activeTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
@@ -283,6 +284,7 @@ export default function App() {
 
       if (events.gameOver) {
         audioRef.current?.play('gameover');
+        runRecordedRef.current = true;
         const elapsedSec = consumeFinalPlaySeconds(playTrackerRef.current);
         const updatedStats = recordGameStats({
           mode: next.mode,
@@ -293,16 +295,22 @@ export default function App() {
         });
         setStats(updatedStats);
 
-        const { scores, newestDate } = saveNewScore(
-          next.score,
-          next.lines,
-          next.level,
-          next.mode,
-          next.maxCombo
-        );
-        setLeaderboard(scores);
-        setNewestScoreDate(newestDate);
-        setBestScore(scores.length > 0 ? scores[0].score : next.score);
+        if (next.score > 0 || next.lines > 0) {
+          const { scores, newestDate } = saveNewScore(
+            next.score,
+            next.lines,
+            next.level,
+            next.mode,
+            next.maxCombo
+          );
+          setLeaderboard(scores);
+          setNewestScoreDate(newestDate);
+          setBestScore(scores.length > 0 ? scores[0].score : next.score);
+        } else {
+          setLeaderboard(getSavedScores(next.mode));
+          setNewestScoreDate(null);
+          setBestScore(getBestScore(next.mode));
+        }
         setAnnouncement(`Game over, ${next.mode} mode, final score ${next.score.toLocaleString()}, ${next.lines} lines`);
       }
     },
@@ -362,13 +370,44 @@ export default function App() {
     }
   }, []);
 
+  const finalizeUnfinishedRun = useCallback(
+    (prev: GameSessionState) => {
+      const isActiveRun = prev.status === 'playing' || prev.status === 'paused';
+      if (!isActiveRun || runRecordedRef.current || (prev.score <= 0 && prev.lines <= 0)) {
+        flushActivePlayDuration(true);
+        return;
+      }
+      runRecordedRef.current = true;
+      const elapsedSec = consumeFinalPlaySeconds(playTrackerRef.current);
+      const updatedStats = recordGameStats({
+        mode: prev.mode,
+        score: prev.score,
+        lines: prev.lines,
+        maxCombo: prev.maxCombo,
+        durationSeconds: elapsedSec,
+      });
+      setStats(updatedStats);
+      const { scores } = saveNewScore(
+        prev.score,
+        prev.lines,
+        prev.level,
+        prev.mode,
+        prev.maxCombo
+      );
+      setLeaderboard(scores);
+      setBestScore(scores.length > 0 ? scores[0].score : 0);
+    },
+    [flushActivePlayDuration]
+  );
+
   const startNewGame = useCallback(
     (targetMode: GameMode = modeRef.current) => {
-      flushActivePlayDuration(true);
+      finalizeUnfinishedRun(sessionRef.current);
       clearAllTimeouts();
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
+      runRecordedRef.current = false;
       modeRef.current = targetMode;
       setSpawnCells(new Set());
       setLandCells(new Set());
@@ -385,7 +424,7 @@ export default function App() {
       syncUIFromSession(state, events);
       setAnnouncement(`Started ${targetMode} game at pace ${settingsRef.current.startLevel}`);
     },
-    [clearAllTimeouts, flushActivePlayDuration, syncUIFromSession]
+    [clearAllTimeouts, finalizeUnfinishedRun, syncUIFromSession]
   );
 
   const togglePause = useCallback(() => {
@@ -403,16 +442,38 @@ export default function App() {
   }, [flushActivePlayDuration]);
 
   const goHome = useCallback(() => {
-    flushActivePlayDuration(true);
+    finalizeUnfinishedRun(sessionRef.current);
     clearAllTimeouts();
+    runRecordedRef.current = false;
     const idle = createInitialSession(
       settingsRef.current.startLevel,
       modeRef.current
     );
     syncUIFromSession(idle);
+    setNewestScoreDate(null);
+    setLeaderboard(getSavedScores(modeRef.current));
+    setBestScore(getBestScore(modeRef.current));
     setStats(loadStats());
     setAnnouncement('Returned to home screen');
-  }, [clearAllTimeouts, flushActivePlayDuration, syncUIFromSession]);
+  }, [clearAllTimeouts, finalizeUnfinishedRun, syncUIFromSession]);
+
+  const openSettings = useCallback(() => {
+    const prev = sessionRef.current;
+    if (prev.status === 'playing') {
+      const paused = setSessionPaused(prev, true);
+      if (paused !== prev) {
+        sessionRef.current = paused;
+        setStatus(paused.status);
+        flushActivePlayDuration(false);
+        setAnnouncement('Game paused');
+      }
+    }
+    setSettingsOpen(true);
+  }, [flushActivePlayDuration]);
+
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeGuide = useCallback(() => setGuideOpen(false), []);
+  const closeStats = useCallback(() => setStatsOpen(false), []);
 
   const toggleSound = useCallback(() => {
     const nextSound = !settingsRef.current.soundEnabled;
@@ -501,11 +562,39 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [syncUIFromSession]);
 
+  // Sync cross-tab storage changes
+  useEffect(() => {
+    const handleStorage = () => {
+      const nextSettings = loadSettings();
+      settingsRef.current = nextSettings;
+      setSettings(nextSettings);
+      if (audioRef.current) {
+        audioRef.current.enabled = nextSettings.soundEnabled;
+        audioRef.current.volume = nextSettings.volume;
+      }
+      setStats(loadStats());
+      setLeaderboard(getSavedScores(modeRef.current));
+      setBestScore(getBestScore(modeRef.current));
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (settingsOpen || guideOpen || statsOpen) {
-        if (e.key === 'Escape') {
+      if (e.defaultPrevented) {
+        return;
+      }
+
+      const hasBlockingModal =
+        settingsOpen ||
+        guideOpen ||
+        statsOpen ||
+        Boolean(document.querySelector('.fixed[role="dialog"][aria-modal="true"]'));
+
+      if (hasBlockingModal) {
+        if (e.key === 'Escape' && (settingsOpen || guideOpen || statsOpen)) {
           setSettingsOpen(false);
           setGuideOpen(false);
           setStatsOpen(false);
@@ -513,20 +602,32 @@ export default function App() {
         return;
       }
 
+      const target = e.target;
+      const isInteractiveTarget =
+        target instanceof HTMLElement &&
+        Boolean(
+          target.closest(
+            'button, a, input, select, textarea, [role="button"], [role="switch"]'
+          )
+        );
+
       const key = e.key;
       const currentStatus = sessionRef.current.status;
-      if (currentStatus === 'title') {
-        if (key === 'Enter' || key === ' ') {
+      if (currentStatus === 'title' || currentStatus === 'gameover') {
+        if ((key === 'Enter' || key === ' ') && !e.repeat && !isInteractiveTarget) {
           e.preventDefault();
           startNewGame(modeRef.current);
         }
         return;
       }
 
-      if (currentStatus === 'gameover') {
-        if (key === 'Enter' || key === ' ') {
+      if (currentStatus === 'paused') {
+        if ((key === 'p' || key === 'P' || key === 'Escape') && !e.repeat) {
           e.preventDefault();
-          startNewGame(modeRef.current);
+          togglePause();
+        } else if ((key === 'm' || key === 'M') && !e.repeat) {
+          e.preventDefault();
+          toggleSound();
         }
         return;
       }
@@ -537,25 +638,25 @@ export default function App() {
       } else if (key === 'ArrowRight') {
         e.preventDefault();
         move(1);
-      } else if (key === 'ArrowUp' || key === 'x' || key === 'X') {
+      } else if ((key === 'ArrowUp' || key === 'x' || key === 'X') && !e.repeat) {
         e.preventDefault();
         rotate(1);
-      } else if (key === 'z' || key === 'Z') {
+      } else if ((key === 'z' || key === 'Z') && !e.repeat) {
         e.preventDefault();
         rotate(-1);
       } else if (key === 'ArrowDown') {
         e.preventDefault();
         stepGravity(true);
-      } else if (key === ' ') {
+      } else if (key === ' ' && !e.repeat && !isInteractiveTarget) {
         e.preventDefault();
         hardDrop();
-      } else if (key === 'c' || key === 'C' || key === 'Shift') {
+      } else if ((key === 'c' || key === 'C' || key === 'Shift') && !e.repeat) {
         e.preventDefault();
         holdCurrent();
-      } else if (key === 'p' || key === 'P' || key === 'Escape') {
+      } else if ((key === 'p' || key === 'P' || key === 'Escape') && !e.repeat) {
         e.preventDefault();
         togglePause();
-      } else if (key === 'm' || key === 'M') {
+      } else if ((key === 'm' || key === 'M') && !e.repeat) {
         e.preventDefault();
         toggleSound();
       }
@@ -616,7 +717,7 @@ export default function App() {
             }}
             onStart={() => startNewGame(mode)}
             onOpenGuide={() => setGuideOpen(true)}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={openSettings}
             onOpenStats={() => setStatsOpen(true)}
           />
         </main>
@@ -697,7 +798,7 @@ export default function App() {
                   isCompactHeight={isCompactHeight}
                   onHold={holdCurrent}
                   onTogglePause={togglePause}
-                  onOpenSettings={() => setSettingsOpen(true)}
+                  onOpenSettings={openSettings}
                 />
               )}
 
@@ -723,12 +824,13 @@ export default function App() {
                 newestScoreDate={newestScoreDate}
                 onRestart={() => startNewGame(mode)}
                 onResume={togglePause}
-                onOpenSettings={() => setSettingsOpen(true)}
+                onOpenSettings={openSettings}
                 onGoHome={goHome}
                 onSwipeLeft={() => move(-1)}
                 onSwipeRight={() => move(1)}
                 onSwipeDown={() => stepGravity(true)}
                 onSwipeUp={() => rotate(1)}
+                onWakeAudio={() => audioRef.current?.resume()}
               />
 
               {!isLandscapeMobile && (
@@ -781,7 +883,7 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => setSettingsOpen(true)}
+                onClick={openSettings}
                 className="py-1.5 px-2 rounded-[10px] border border-[#321E14]/30 bg-[#F2E5CB] text-[10px] text-[#321E14] hover:bg-[#FAB4B4]/45 cursor-pointer transition-colors"
                 style={{ fontFamily: 'var(--font-present)' }}
               >
@@ -818,7 +920,7 @@ export default function App() {
               onRestart={() => startNewGame(mode)}
               onTogglePause={togglePause}
               onToggleSound={toggleSound}
-              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenSettings={openSettings}
               onGoHome={goHome}
             />
           )}
@@ -839,13 +941,13 @@ export default function App() {
         open={settingsOpen}
         settings={settings}
         onUpdate={updateSettings}
-        onClose={() => setSettingsOpen(false)}
+        onClose={closeSettings}
       />
-      <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <GuideModal open={guideOpen} onClose={closeGuide} />
       <StatsModal
         open={statsOpen}
         stats={stats}
-        onClose={() => setStatsOpen(false)}
+        onClose={closeStats}
       />
     </div>
   );

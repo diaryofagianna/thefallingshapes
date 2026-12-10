@@ -48,6 +48,7 @@ interface GameBoardProps {
   onSwipeRight: () => void;
   onSwipeDown: () => void;
   onSwipeUp: () => void;
+  onWakeAudio?: () => void;
 }
 
 export function GameBoard({
@@ -78,8 +79,10 @@ export function GameBoard({
   onSwipeRight,
   onSwipeDown,
   onSwipeUp,
+  onWakeAudio,
 }: GameBoardProps) {
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const shareTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resumeBtnRef = useRef<HTMLButtonElement>(null);
   const playAgainBtnRef = useRef<HTMLButtonElement>(null);
   const prevStatusRef = useRef<GameStatus>(status);
@@ -90,12 +93,29 @@ export function GameBoard({
   useEffect(() => {
     const prevStatus = prevStatusRef.current;
     prevStatusRef.current = status;
+    if (status !== 'gameover') {
+      if (shareTimeoutRef.current) {
+        clearTimeout(shareTimeoutRef.current);
+        shareTimeoutRef.current = null;
+      }
+      setShareState('idle');
+      setManualShareText(null);
+    }
     if (status === 'paused' && prevStatus !== 'paused') {
       resumeBtnRef.current?.focus();
     } else if (status === 'gameover' && prevStatus !== 'gameover') {
       playAgainBtnRef.current?.focus();
     }
   }, [status]);
+
+  useEffect(
+    () => () => {
+      if (shareTimeoutRef.current) {
+        clearTimeout(shareTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   const activeMap = new Map<string, string>();
   if (currentPiece) {
@@ -128,16 +148,27 @@ export function GameBoard({
   }
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (status !== 'playing' || e.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    onWakeAudio?.();
     const touch = e.touches[0];
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    touchStartRef.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
   };
 
   const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
-    if (!touchStartRef.current) return;
-    const touch = e.changedTouches[0];
-    const dx = touch.clientX - touchStartRef.current.x;
-    const dy = touch.clientY - touchStartRef.current.y;
+    const tracked = touchStartRef.current;
     touchStartRef.current = null;
+    if (!tracked || status !== 'playing') return;
+
+    const touch = Array.from(e.changedTouches).find(
+      (item) => item.identifier === tracked.id
+    );
+    if (!touch) return;
+
+    const dx = touch.clientX - tracked.x;
+    const dy = touch.clientY - tracked.y;
 
     if (Math.abs(dx) > Math.abs(dy)) {
       if (dx > 25) onSwipeRight();
@@ -148,7 +179,15 @@ export function GameBoard({
     }
   };
 
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+  };
+
   const handleShare = async () => {
+    if (shareTimeoutRef.current) {
+      clearTimeout(shareTimeoutRef.current);
+      shareTimeoutRef.current = null;
+    }
     const text = buildShareScoreText({ mode, score, lines, maxCombo });
     const outcome = await shareScoreText(text);
     setShareState(outcome);
@@ -157,7 +196,10 @@ export function GameBoard({
     } else {
       setManualShareText(null);
       if (outcome === 'shared' || outcome === 'copied') {
-        setTimeout(() => setShareState('idle'), 2200);
+        shareTimeoutRef.current = setTimeout(() => {
+          shareTimeoutRef.current = null;
+          setShareState('idle');
+        }, 2200);
       }
     }
   };
@@ -176,6 +218,7 @@ export function GameBoard({
         aria-label={`Falling shapes board, ${mode} mode, ${score.toLocaleString()} points, ${lines} lines`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
       >
         {Array.from({ length: BOARD_HEIGHT * BOARD_WIDTH }, (_, index) => {
           const y = Math.floor(index / BOARD_WIDTH);

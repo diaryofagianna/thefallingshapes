@@ -170,6 +170,9 @@ export function MobileControls({
 
   const startRepeat = useCallback(
     (e: ReactPointerEvent<HTMLButtonElement>, fn: () => void) => {
+      if (status !== 'playing') {
+        return;
+      }
       if (e.pointerType === 'mouse' && e.button !== 0) {
         return;
       }
@@ -218,7 +221,7 @@ export function MobileControls({
         timersRef.current.interval = setInterval(fn, 80);
       }, 220);
     },
-    [onWakeAudio, stopRepeat]
+    [onWakeAudio, status, stopRepeat]
   );
 
   const repeatHandlers = (fn: () => void) => ({
@@ -235,8 +238,9 @@ export function MobileControls({
     onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault(),
   });
 
+  const gameplayDisabled = status !== 'playing';
   const btn =
-    'min-h-[48px] h-[48px] bg-[#F2E5CB] text-[#321E14] border border-[#321E14]/40 rounded-[12px] cursor-pointer transition-transform duration-150 flex items-center justify-center select-none touch-none active:bg-[#FAD282] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#321E14]';
+    'min-h-[48px] h-[48px] bg-[#F2E5CB] text-[#321E14] border border-[#321E14]/40 rounded-[12px] cursor-pointer disabled:opacity-45 disabled:cursor-default transition-transform duration-150 flex items-center justify-center select-none touch-none active:bg-[#FAD282] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#321E14]';
 
   if (isLandscapeMobile) {
     return (
@@ -247,6 +251,7 @@ export function MobileControls({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
+            disabled={gameplayDisabled}
             aria-label="Shift left"
             className={`${btn} w-full text-[15px]`}
             {...repeatHandlers(onMoveLeft)}
@@ -255,6 +260,7 @@ export function MobileControls({
           </button>
           <button
             type="button"
+            disabled={gameplayDisabled}
             aria-label="Shift right"
             className={`${btn} w-full text-[15px]`}
             {...repeatHandlers(onMoveRight)}
@@ -265,6 +271,7 @@ export function MobileControls({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
+            disabled={gameplayDisabled}
             aria-label="Rotate shape"
             className={`${btn} w-full text-[15px]`}
             onClick={() => {
@@ -276,6 +283,7 @@ export function MobileControls({
           </button>
           <button
             type="button"
+            disabled={gameplayDisabled}
             aria-label="Soften drop"
             className={`${btn} w-full text-[15px]`}
             {...repeatHandlers(onSoftDrop)}
@@ -285,6 +293,7 @@ export function MobileControls({
         </div>
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Release hard drop"
           className={`${btn} w-full text-[11px] italic bg-[#F15F57] text-[#321E14] border-[#321E14] font-medium`}
           style={{ fontFamily: 'var(--font-voice)' }}
@@ -298,6 +307,7 @@ export function MobileControls({
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
+            disabled={gameplayDisabled}
             aria-label="Hold shape"
             className={`${btn} w-full text-[11px] bg-[#F5CAD9]`}
             onClick={() => {
@@ -309,6 +319,7 @@ export function MobileControls({
           </button>
           <button
             type="button"
+            disabled={status === 'gameover'}
             aria-label="Pause"
             className={`${btn} w-full text-[11px]`}
             onClick={() => {
@@ -333,6 +344,7 @@ export function MobileControls({
       <div className="grid grid-cols-4 gap-2 w-full max-w-[270px]">
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Hold shape"
           className={`${btn} text-[11px] bg-[#F5CAD9]`}
           style={{ fontFamily: 'var(--font-present)' }}
@@ -345,6 +357,7 @@ export function MobileControls({
         </button>
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Rotate shape"
           className={`${btn} text-[15px]`}
           style={{ fontFamily: 'var(--font-present)' }}
@@ -357,6 +370,7 @@ export function MobileControls({
         </button>
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Release hard drop"
           className={`${btn} col-span-2 text-[11px] italic bg-[#F15F57] text-[#321E14] border-[#321E14] font-medium`}
           style={{ fontFamily: 'var(--font-voice)' }}
@@ -372,6 +386,7 @@ export function MobileControls({
       <div className="grid grid-cols-3 gap-2 w-full max-w-[210px]">
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Shift left"
           className={`${btn} text-[16px]`}
           style={{ fontFamily: 'var(--font-present)' }}
@@ -381,6 +396,7 @@ export function MobileControls({
         </button>
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Soften drop"
           className={`${btn} text-[16px]`}
           style={{ fontFamily: 'var(--font-present)' }}
@@ -390,6 +406,7 @@ export function MobileControls({
         </button>
         <button
           type="button"
+          disabled={gameplayDisabled}
           aria-label="Shift right"
           className={`${btn} text-[16px]`}
           style={{ fontFamily: 'var(--font-present)' }}

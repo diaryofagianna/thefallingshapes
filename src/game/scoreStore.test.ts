@@ -172,3 +172,15 @@ test('ActivePlayTracker excludes paused, hidden, title, and gameover time withou
   assert.equal(formatDuration(125), '2m 5s');
   assert.equal(formatDuration(3665), '1h 1m 5s');
 });
+
+test('loadSettings rejects non-integer startLevel floats', async () => {
+  const { loadSettings } = await import('./scoreStore');
+  const storage = createMemoryStorage();
+  storage.setItem(
+    'gianna_tetris_settings',
+    JSON.stringify({ startLevel: 2.5, volume: 0.5 })
+  );
+  const loaded = loadSettings(storage);
+  assert.equal(loaded.startLevel, 1);
+  assert.equal(loaded.volume, 0.5);
+});
