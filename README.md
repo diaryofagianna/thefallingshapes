@@ -1,4 +1,4 @@
-# la chute des formes ✿ the little gianna
+# la chute des formes
 
 An atmospheric falling-shapes puzzle built for **diaryofagianna** — *“pour les moments qui restent.”*
 
