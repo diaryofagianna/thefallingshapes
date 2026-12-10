@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { TETROMINOES } from '../game/engine';
 import type { GameStatus, TetrominoType } from '../game/types';
 
@@ -10,6 +11,8 @@ interface MobileHudProps {
   nextType: TetrominoType | null;
   canHold: boolean;
   status: GameStatus;
+  isCompactWidth?: boolean;
+  isCompactHeight?: boolean;
   onHold: () => void;
   onTogglePause: () => void;
   onOpenSettings: () => void;
@@ -23,25 +26,35 @@ export function MobileTopHud({
   nextType,
   canHold,
   status,
+  isCompactWidth = false,
+  isCompactHeight = false,
   onHold,
   onTogglePause,
   onOpenSettings,
 }: MobileHudProps) {
   return (
-    <div className="hidden max-md:flex items-center justify-between gap-2 w-full mb-2">
+    <div
+      className={`hidden max-md:flex items-center justify-between gap-1.5 w-full ${
+        isCompactHeight ? 'mb-1.5' : 'mb-2'
+      }`}
+    >
       <button
         type="button"
         onClick={onHold}
         disabled={!canHold || status !== 'playing'}
         aria-label="Hold shape"
-        className="px-2.5 py-1.5 rounded-[10px] bg-[#F2E5CB] border border-[#321E14]/35 text-[10px] text-[#321E14] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+        className={`${
+          isCompactWidth ? 'px-2 text-[9.5px]' : 'px-2.5 text-[10px]'
+        } py-1.5 rounded-[10px] bg-[#F2E5CB] border border-[#321E14]/35 text-[#321E14] disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0`}
         style={{ fontFamily: 'var(--font-present)' }}
       >
         hold {heldType ? `· ${TETROMINOES[heldType].symbol}` : ''}
       </button>
 
       <div
-        className="flex items-center gap-2 text-[11px] text-[#321E14] tabular-nums"
+        className={`flex items-center ${
+          isCompactWidth ? 'gap-1 text-[10px]' : 'gap-2 text-[11px]'
+        } text-[#321E14] tabular-nums min-w-0 truncate`}
         style={{ fontFamily: 'var(--font-present)' }}
       >
         <span className="font-medium">{score.toLocaleString()}</span>
@@ -53,7 +66,7 @@ export function MobileTopHud({
         </span>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"
           onClick={onOpenSettings}
@@ -67,7 +80,7 @@ export function MobileTopHud({
           type="button"
           onClick={onTogglePause}
           aria-label={status === 'paused' ? 'Resume' : 'Pause'}
-          className="px-2.5 py-1.5 rounded-[10px] bg-[#F2E5CB] border border-[#321E14]/35 text-[10px] text-[#321E14] cursor-pointer"
+          className="px-2 py-1.5 rounded-[10px] bg-[#F2E5CB] border border-[#321E14]/35 text-[10px] text-[#321E14] cursor-pointer"
           style={{ fontFamily: 'var(--font-present)' }}
         >
           {status === 'paused' ? '▶' : `P${level}`}
@@ -80,6 +93,8 @@ export function MobileTopHud({
 interface MobileControlsProps {
   status: GameStatus;
   isLandscapeMobile: boolean;
+  isCompactWidth?: boolean;
+  isCompactHeight?: boolean;
   onMoveLeft: () => void;
   onMoveRight: () => void;
   onRotate: () => void;
@@ -93,6 +108,8 @@ interface MobileControlsProps {
 export function MobileControls({
   status,
   isLandscapeMobile,
+  isCompactWidth = false,
+  isCompactHeight = false,
   onMoveLeft,
   onMoveRight,
   onRotate,
@@ -106,42 +123,133 @@ export function MobileControls({
     timeout?: ReturnType<typeof setTimeout>;
     interval?: ReturnType<typeof setInterval>;
   }>({});
+  const activePointerRef = useRef<{
+    pointerId: number;
+    target: HTMLButtonElement;
+  } | null>(null);
+  const windowCleanupRef = useRef<(() => void) | null>(null);
 
-  const stopRepeat = () => {
+  const stopRepeat = useCallback((pointerId?: number) => {
+    if (
+      pointerId !== undefined &&
+      activePointerRef.current !== null &&
+      pointerId !== activePointerRef.current.pointerId
+    ) {
+      return;
+    }
+
     if (timersRef.current.timeout) clearTimeout(timersRef.current.timeout);
     if (timersRef.current.interval) clearInterval(timersRef.current.interval);
     timersRef.current = {};
-  };
 
-  useEffect(() => () => stopRepeat(), []);
+    if (activePointerRef.current) {
+      const { pointerId: activeId, target } = activePointerRef.current;
+      activePointerRef.current = null;
+      try {
+        if (target.hasPointerCapture?.(activeId)) {
+          target.releasePointerCapture(activeId);
+        }
+      } catch {
+        // Ignore if pointer capture was already released by the browser
+      }
+    }
 
-  const startRepeat = (fn: () => void) => {
-    stopRepeat();
-    onWakeAudio();
-    fn();
-    timersRef.current.timeout = setTimeout(() => {
-      timersRef.current.interval = setInterval(fn, 80);
-    }, 220);
-  };
+    if (windowCleanupRef.current) {
+      windowCleanupRef.current();
+      windowCleanupRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (status !== 'playing') {
+      stopRepeat();
+    }
+  }, [status, stopRepeat]);
+
+  useEffect(() => () => stopRepeat(), [stopRepeat]);
+
+  const startRepeat = useCallback(
+    (e: ReactPointerEvent<HTMLButtonElement>, fn: () => void) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      stopRepeat();
+
+      const target = e.currentTarget;
+      const pointerId = e.pointerId;
+      activePointerRef.current = { pointerId, target };
+
+      try {
+        target.setPointerCapture?.(pointerId);
+      } catch {
+        // Fallback to window listeners below if pointer capture is unavailable
+      }
+
+      const handleGlobalPointerEnd = (ev: globalThis.PointerEvent) => {
+        if (ev.pointerId === pointerId) {
+          stopRepeat(pointerId);
+        }
+      };
+      const handleGlobalBlurOrHide = () => {
+        stopRepeat();
+      };
+      const handleVisibilityChange = () => {
+        if (document.hidden) {
+          stopRepeat();
+        }
+      };
+
+      window.addEventListener('pointerup', handleGlobalPointerEnd, true);
+      window.addEventListener('pointercancel', handleGlobalPointerEnd, true);
+      window.addEventListener('blur', handleGlobalBlurOrHide);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+
+      windowCleanupRef.current = () => {
+        window.removeEventListener('pointerup', handleGlobalPointerEnd, true);
+        window.removeEventListener('pointercancel', handleGlobalPointerEnd, true);
+        window.removeEventListener('blur', handleGlobalBlurOrHide);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
+
+      onWakeAudio();
+      fn();
+      timersRef.current.timeout = setTimeout(() => {
+        timersRef.current.interval = setInterval(fn, 80);
+      }, 220);
+    },
+    [onWakeAudio, stopRepeat]
+  );
+
+  const repeatHandlers = (fn: () => void) => ({
+    onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => startRepeat(e, fn),
+    onPointerUp: (e: ReactPointerEvent<HTMLButtonElement>) => stopRepeat(e.pointerId),
+    onPointerCancel: (e: ReactPointerEvent<HTMLButtonElement>) => stopRepeat(e.pointerId),
+    onLostPointerCapture: (e: ReactPointerEvent<HTMLButtonElement>) => stopRepeat(e.pointerId),
+    onPointerLeave: (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        stopRepeat(e.pointerId);
+      }
+    },
+    onBlur: () => stopRepeat(),
+    onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault(),
+  });
 
   const btn =
-    'h-[46px] bg-[#F2E5CB] text-[#321E14] border border-[#321E14]/40 rounded-[12px] cursor-pointer transition-transform duration-150 flex items-center justify-center select-none touch-none active:bg-[#FAD282] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#321E14]';
+    'min-h-[48px] h-[48px] bg-[#F2E5CB] text-[#321E14] border border-[#321E14]/40 rounded-[12px] cursor-pointer transition-transform duration-150 flex items-center justify-center select-none touch-none active:bg-[#FAD282] active:scale-95 focus-visible:outline-2 focus-visible:outline-[#321E14]';
 
   if (isLandscapeMobile) {
     return (
-      <div className="flex flex-col gap-2 w-[112px]" aria-label="Landscape touch controls">
+      <div
+        className={`flex flex-col gap-1.5 ${isCompactWidth ? 'w-[96px]' : 'w-[112px]'} shrink-0`}
+        aria-label="Landscape touch controls"
+      >
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             aria-label="Shift left"
             className={`${btn} w-full text-[15px]`}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              startRepeat(onMoveLeft);
-            }}
-            onPointerUp={stopRepeat}
-            onPointerLeave={stopRepeat}
-            onPointerCancel={stopRepeat}
+            {...repeatHandlers(onMoveLeft)}
           >
             ←
           </button>
@@ -149,13 +257,7 @@ export function MobileControls({
             type="button"
             aria-label="Shift right"
             className={`${btn} w-full text-[15px]`}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              startRepeat(onMoveRight);
-            }}
-            onPointerUp={stopRepeat}
-            onPointerLeave={stopRepeat}
-            onPointerCancel={stopRepeat}
+            {...repeatHandlers(onMoveRight)}
           >
             →
           </button>
@@ -176,13 +278,7 @@ export function MobileControls({
             type="button"
             aria-label="Soften drop"
             className={`${btn} w-full text-[15px]`}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              startRepeat(onSoftDrop);
-            }}
-            onPointerUp={stopRepeat}
-            onPointerLeave={stopRepeat}
-            onPointerCancel={stopRepeat}
+            {...repeatHandlers(onSoftDrop)}
           >
             ↓
           </button>
@@ -229,7 +325,9 @@ export function MobileControls({
 
   return (
     <div
-      className="hidden max-md:flex flex-col gap-2 items-center mt-2.5 w-full"
+      className={`hidden max-md:flex flex-col ${
+        isCompactHeight ? 'gap-1.5 mt-2' : 'gap-2 mt-2.5'
+      } items-center w-full`}
       aria-label="Touch controls"
     >
       <div className="grid grid-cols-4 gap-2 w-full max-w-[270px]">
@@ -277,13 +375,7 @@ export function MobileControls({
           aria-label="Shift left"
           className={`${btn} text-[16px]`}
           style={{ fontFamily: 'var(--font-present)' }}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            startRepeat(onMoveLeft);
-          }}
-          onPointerUp={stopRepeat}
-          onPointerLeave={stopRepeat}
-          onPointerCancel={stopRepeat}
+          {...repeatHandlers(onMoveLeft)}
         >
           ←
         </button>
@@ -292,13 +384,7 @@ export function MobileControls({
           aria-label="Soften drop"
           className={`${btn} text-[16px]`}
           style={{ fontFamily: 'var(--font-present)' }}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            startRepeat(onSoftDrop);
-          }}
-          onPointerUp={stopRepeat}
-          onPointerLeave={stopRepeat}
-          onPointerCancel={stopRepeat}
+          {...repeatHandlers(onSoftDrop)}
         >
           ↓
         </button>
@@ -307,13 +393,7 @@ export function MobileControls({
           aria-label="Shift right"
           className={`${btn} text-[16px]`}
           style={{ fontFamily: 'var(--font-present)' }}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            startRepeat(onMoveRight);
-          }}
-          onPointerUp={stopRepeat}
-          onPointerLeave={stopRepeat}
-          onPointerCancel={stopRepeat}
+          {...repeatHandlers(onMoveRight)}
         >
           →
         </button>

@@ -323,6 +323,16 @@ body {
   }
 }
 
+.game-card.landscape-compact {
+  border-radius: 20px;
+  padding: 4px;
+}
+
+.game-inner.landscape-compact {
+  border-radius: 15px;
+  padding: 8px;
+}
+
 .reduce-motion .mote,
 .reduce-motion .cell.spawn,
 .reduce-motion .cell.land,

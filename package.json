@@ -1,12 +1,14 @@
 {
-  "name": "react-example",
+  "name": "la-chute-des-formes",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "la chute des formes ✿ the little gianna — an atmospheric falling-shapes puzzle.",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "tsx --test src/game/engine.test.ts src/game/lifecycle.test.ts src/hooks/useAdaptiveCellSize.test.ts src/utils/shareScore.test.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

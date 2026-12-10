@@ -119,6 +119,64 @@ test('tryRotateSRS performs Guideline wall kicks for I and T pieces in both dire
   assert.equal(checkCollision(board, kickedFromLeft), false);
 });
 
+test('tryRotateSRS handles all 8 rotation state transitions for JLSTZ and I pieces', () => {
+  const board = createEmptyBoard();
+  const srsPieces = ['I', 'T', 'J', 'L', 'S', 'Z'] as const;
+
+  for (const type of srsPieces) {
+    let piece = { ...createPiece(type), x: 3, y: 8 };
+    // 4 CW rotations: 0->1, 1->2, 2->3, 3->0
+    for (let step = 1; step <= 4; step++) {
+      const next = tryRotateSRS(board, piece, 1);
+      assert.ok(next !== null, `${type} CW step ${step} failed`);
+      assert.equal(next.rotation, step % 4);
+      piece = next;
+    }
+    assert.equal(piece.rotation, 0);
+
+    // 4 CCW rotations: 0->3, 3->2, 2->1, 1->0
+    for (let step = 1; step <= 4; step++) {
+      const next = tryRotateSRS(board, piece, -1);
+      assert.ok(next !== null, `${type} CCW step ${step} failed`);
+      assert.equal(next.rotation, (4 - step) % 4);
+      piece = next;
+    }
+    assert.equal(piece.rotation, 0);
+  }
+
+  // O piece preserves rotation cleanly without mutating
+  const oPiece = createPiece('O');
+  const rotatedO = tryRotateSRS(board, oPiece, 1);
+  assert.ok(rotatedO !== null);
+  assert.equal(rotatedO.rotation, 0);
+
+  // Verify T-piece CW/CCW wall-kick transitions around floor and obstacles (1->2, 2->3, 2->1, 0->3)
+  let tFloor = { ...createPiece('T'), x: 4, y: BOARD_HEIGHT - 3 };
+  tFloor = tryRotateSRS(board, tFloor, 1)!; // 0->1
+  assert.equal(tFloor.rotation, 1);
+  // Push flush to bottom and rotate 1->2 (requires kick upward)
+  tFloor = { ...tFloor, y: BOARD_HEIGHT - 2 };
+  const t1to2 = tryRotateSRS(board, tFloor, 1);
+  assert.ok(t1to2 !== null);
+  assert.equal(t1to2.rotation, 2);
+  assert.ok(t1to2.y <= BOARD_HEIGHT - 2);
+  assert.equal(checkCollision(board, t1to2), false);
+
+  // Rotate 2->3 at right wall
+  const t2Right = { ...t1to2, x: BOARD_WIDTH - 2, y: 10 };
+  const t2to3 = tryRotateSRS(board, t2Right, 1);
+  assert.ok(t2to3 !== null);
+  assert.equal(t2to3.rotation, 3);
+  assert.equal(checkCollision(board, t2to3), false);
+
+  // Rotate 0->3 CCW at left wall
+  const t0Left = { ...createPiece('T'), x: 0, y: 10, rotation: 0 as const };
+  const t0to3 = tryRotateSRS(board, t0Left, -1);
+  assert.ok(t0to3 !== null);
+  assert.equal(t0to3.rotation, 3);
+  assert.equal(checkCollision(board, t0to3), false);
+});
+
 test('performHold swaps with queue or held piece and prevents double-hold before lock', () => {
   const board = createEmptyBoard();
   const current = createPiece('T');

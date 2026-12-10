@@ -4,45 +4,92 @@ export interface AdaptiveLayoutMetrics {
   cellSize: number;
   isMobile: boolean;
   isLandscapeMobile: boolean;
+  isCompactHeight: boolean;
+  isCompactWidth: boolean;
 }
 
-function computeMetrics(width: number, height: number): AdaptiveLayoutMetrics {
-  const isLandscapeMobile = width < 920 && height < 540;
-  const isMobile = width < 768 || isLandscapeMobile;
+export const HARD_MIN_CELL_SIZE = 6;
+export const BOARD_COLS = 10;
+export const BOARD_ROWS = 20;
+
+export function getChromeAllowances(
+  width: number,
+  height: number
+): { verticalChrome: number; horizontalChrome: number; maxCellSize: number } {
+  const isLandscapeMobile = width > height && width < 1024 && height < 540;
+  const isCompactHeight = height < 640;
+  const isCompactWidth = width < (isLandscapeMobile ? 640 : 360);
 
   if (isLandscapeMobile) {
-    // Board centered with left controls & right stats strip (header hidden in landscape mobile)
-    const byHeight = Math.floor((height - 96) / 20);
-    const byWidth = Math.floor((width - 340) / 10);
-    const cellSize = Math.max(12, Math.min(18, Math.min(byHeight, byWidth)));
-    return { cellSize, isMobile: true, isLandscapeMobile: true };
+    return {
+      verticalChrome: 88,
+      horizontalChrome: isCompactWidth ? 280 : 320,
+      maxCellSize: 18,
+    };
   }
 
   if (width < 768) {
-    // Portrait mobile: compact header + board + HUD strip + 2-row touch pad
-    const byHeight = Math.floor((height - 320) / 20);
-    const byWidth = Math.floor((width - 72) / 10);
-    const cellSize = Math.max(14, Math.min(22, Math.min(byHeight, byWidth)));
-    return { cellSize, isMobile: true, isLandscapeMobile: false };
+    return {
+      verticalChrome: isCompactHeight ? 278 : 300,
+      horizontalChrome: isCompactWidth ? 84 : 92,
+      maxCellSize: 22,
+    };
   }
 
-  // Desktop / Tablet landscape
-  const byHeight = Math.floor((height - 190) / 20);
-  const byWidth = Math.floor((width - 340) / 10);
-  const cellSize = Math.max(18, Math.min(25, Math.min(byHeight, byWidth)));
-  return { cellSize, isMobile: false, isLandscapeMobile: false };
+  return {
+    verticalChrome: isCompactHeight ? 176 : 268,
+    horizontalChrome: 312,
+    maxCellSize: 25,
+  };
+}
+
+export function computeAdaptiveLayoutMetrics(
+  width: number,
+  height: number
+): AdaptiveLayoutMetrics {
+  const safeW = Math.max(160, Number.isFinite(width) ? width : 1024);
+  const safeH = Math.max(200, Number.isFinite(height) ? height : 768);
+
+  const isLandscapeMobile = safeW > safeH && safeW < 1024 && safeH < 540;
+  const isMobile = safeW < 768 || isLandscapeMobile;
+  const isCompactHeight = safeH < 640;
+  const isCompactWidth = safeW < (isLandscapeMobile ? 640 : 360);
+
+  const { verticalChrome, horizontalChrome, maxCellSize } = getChromeAllowances(
+    safeW,
+    safeH
+  );
+
+  const byHeight = Math.floor((safeH - verticalChrome) / BOARD_ROWS);
+  const byWidth = Math.floor((safeW - horizontalChrome) / BOARD_COLS);
+  const fit = Math.min(byHeight, byWidth);
+  const cellSize = Math.max(HARD_MIN_CELL_SIZE, Math.min(maxCellSize, fit));
+
+  return {
+    cellSize,
+    isMobile,
+    isLandscapeMobile,
+    isCompactHeight,
+    isCompactWidth,
+  };
 }
 
 export function useAdaptiveCellSize(): AdaptiveLayoutMetrics {
   const [metrics, setMetrics] = useState<AdaptiveLayoutMetrics>(() =>
     typeof window !== 'undefined'
-      ? computeMetrics(window.innerWidth, window.innerHeight)
-      : { cellSize: 24, isMobile: false, isLandscapeMobile: false }
+      ? computeAdaptiveLayoutMetrics(window.innerWidth, window.innerHeight)
+      : {
+          cellSize: 24,
+          isMobile: false,
+          isLandscapeMobile: false,
+          isCompactHeight: false,
+          isCompactWidth: false,
+        }
   );
 
   useEffect(() => {
     const update = () => {
-      setMetrics(computeMetrics(window.innerWidth, window.innerHeight));
+      setMetrics(computeAdaptiveLayoutMetrics(window.innerWidth, window.innerHeight));
     };
 
     const observer = new ResizeObserver(update);

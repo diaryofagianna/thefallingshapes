@@ -5,6 +5,11 @@ import {
   BOARD_WIDTH,
   PIECE_SYMBOLS_BY_COLOR,
 } from '../game/engine';
+import {
+  buildShareScoreText,
+  shareScoreText,
+  type ShareOutcome,
+} from '../utils/shareScore';
 import type {
   BoardGrid,
   GameMode,
@@ -75,7 +80,8 @@ export function GameBoard({
   onSwipeUp,
 }: GameBoardProps) {
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const [copiedShare, setCopiedShare] = useState(false);
+  const [shareState, setShareState] = useState<'idle' | ShareOutcome>('idle');
+  const [manualShareText, setManualShareText] = useState<string | null>(null);
   const clearingSet = new Set(clearingRows);
 
   const activeMap = new Map<string, string>();
@@ -130,24 +136,16 @@ export function GameBoard({
   };
 
   const handleShare = async () => {
-    const text = [
-      `la chute des formes ✿ the little gianna`,
-      `mode: ${mode} · points: ${score.toLocaleString()} · lines: ${lines}`,
-      maxCombo >= 2 ? `best combo: ${maxCombo}×` : null,
-      `"pour les moments qui restent."`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
+    const text = buildShareScoreText({ mode, score, lines, maxCombo });
+    const outcome = await shareScoreText(text);
+    setShareState(outcome);
+    if (outcome === 'manual') {
+      setManualShareText(text);
+    } else {
+      setManualShareText(null);
+      if (outcome === 'shared' || outcome === 'copied') {
+        setTimeout(() => setShareState('idle'), 2200);
       }
-      setCopiedShare(true);
-      setTimeout(() => setCopiedShare(false), 2000);
-    } catch {
-      setCopiedShare(true);
-      setTimeout(() => setCopiedShare(false), 2000);
     }
   };
 
@@ -423,7 +421,13 @@ export function GameBoard({
             className="px-3 py-2 rounded-[10px] text-[11px] border border-[#321E14]/35 text-[#321E14] hover:bg-[#F2E5CB] transition-colors cursor-pointer whitespace-nowrap shrink-0"
             style={{ fontFamily: 'var(--font-present)' }}
           >
-            {copiedShare ? 'copied' : 'share score'}
+            {shareState === 'shared'
+              ? 'shared'
+              : shareState === 'copied'
+                ? 'copied'
+                : shareState === 'manual'
+                  ? 'copy below'
+                  : 'share score'}
           </button>
           <button
             type="button"
@@ -435,6 +439,27 @@ export function GameBoard({
             home
           </button>
         </div>
+
+        {status === 'gameover' && manualShareText && (
+          <div className="w-full max-w-[264px] mt-0.5">
+            <label
+              htmlFor="manual-share-summary"
+              className="block text-[9px] text-center text-[#5F493C] mb-1"
+              style={{ fontFamily: 'var(--font-present)' }}
+            >
+              clipboard unavailable — select &amp; copy:
+            </label>
+            <textarea
+              id="manual-share-summary"
+              readOnly
+              rows={5}
+              value={manualShareText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full rounded-[8px] border border-[#321E14]/30 bg-[#F2E5CB] p-2 text-[10px] leading-snug text-[#321E14] resize-none"
+              style={{ fontFamily: 'var(--font-present)' }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
