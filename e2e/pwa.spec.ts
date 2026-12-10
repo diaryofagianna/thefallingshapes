@@ -197,4 +197,51 @@ test.describe('PWA offline cache and deferred service worker update', () => {
       await testServer.close();
     }
   });
+
+  test('exposes valid PWA manifest, offline indicator, and iOS install guide across browsers including WebKit', async ({
+    page,
+    request,
+    isMobile,
+    browserName,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
+
+    // Verify generated Web App Manifest and relative subpath-safe fields
+    const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+    expect(manifestHref).toBeTruthy();
+    const manifestRes = await request.get(new URL(manifestHref!, page.url()).toString());
+    expect(manifestRes.ok()).toBe(true);
+    const manifest = (await manifestRes.json()) as {
+      name: string;
+      start_url: string;
+      scope: string;
+      display: string;
+      icons: Array<{ src: string }>;
+    };
+    expect(manifest.name).toBe('la chute des formes');
+    expect(manifest.start_url).toBe('./');
+    expect(manifest.scope).toBe('./');
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+
+    // Offline indicator toggles cleanly across all engines
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByText('offline · saved locally')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(page.getByText('offline · saved locally')).toBeHidden();
+
+    // iOS Safari (mobile-webkit iPhone 13 UA) surfaces accessible "add to home" modal
+    if (isMobile && browserName === 'webkit') {
+      const addToHomeBtn = page.getByRole('button', { name: 'add to home' });
+      await expect(addToHomeBtn).toBeVisible();
+      await addToHomeBtn.focus();
+      await addToHomeBtn.click();
+      const iosDialog = page.getByRole('dialog', { name: 'add to home screen' });
+      await expect(iosDialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(iosDialog).toBeHidden();
+      await expect(addToHomeBtn).toBeFocused();
+    }
+  });
 });

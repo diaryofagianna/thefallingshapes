@@ -77,6 +77,13 @@ When testing a subpath locally, serve `dist/` under that mount path (or use `npm
 
 To deploy automatically with `.github/workflows/deploy.yml`, open your repository on GitHub and go to **Settings → Pages → Build and deployment → Source**, then select **GitHub Actions**. Every push to `main` (or manual `workflow_dispatch`) builds with `VITE_BASE_PATH=/thefallingshapes/`, uploads `dist/` as a Pages artifact, and deploys it.
 
+## Manual Device & Browser QA
+
+Automated Playwright checks cover Chromium, Firefox, and WebKit for gameplay, responsive layout, focus traps, ARIA roles, `prefers-reduced-motion`, and Chromium/Firefox Service Worker offline caching. When preparing a release, verify the remaining environment-specific flows on real hardware:
+
+- **Real Safari (iOS / macOS over HTTPS)**: Install via **Share → Add to Home Screen** (`standalone` mode), toggle Airplane Mode, confirm relaunch from precache, and verify saved settings/scores persist.
+- **Screen Readers & Visual Check**: Walk through title, modals, and gameplay pause/end overlays using VoiceOver or NVDA, and review contrast/legibility on physical mobile displays.
+
 ## Copyright
 
 © 2026 diaryofagianna. All rights reserved.

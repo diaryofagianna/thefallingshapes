@@ -236,6 +236,28 @@ test.describe('la chute des formes E2E', () => {
     expect(symbolTexts.length).toBe(4);
     expect(symbolTexts.every((t) => t.trim().length > 0)).toBe(true);
 
+    // Every visible interactive button/switch must have an accessible name
+    const unnamedButtons = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('button, [role="switch"]'))
+        .filter((el) => {
+          const rect = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            style.visibility !== 'hidden' &&
+            !el.closest('[aria-hidden="true"]')
+          );
+        })
+        .filter((el) => {
+          const ariaLabel = el.getAttribute('aria-label')?.trim() ?? '';
+          const text = (el.textContent ?? '').trim();
+          return ariaLabel.length === 0 && text.length === 0;
+        })
+        .map((el) => el.outerHTML.slice(0, 80));
+    });
+    expect(unnamedButtons).toEqual([]);
+
     // Reduced motion media query disables floating mote animation
     const moteAnimationName = await page
       .locator('.mote')
