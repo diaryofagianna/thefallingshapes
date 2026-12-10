@@ -19,6 +19,10 @@ import {
   isPieceGrounded,
 } from './game/engine';
 import {
+  isInteractiveTargetElement,
+  resolveKeyboardAction,
+} from './game/keyboard';
+import {
   createInitialSession,
   hardDropSession,
   holdSessionPiece,
@@ -583,82 +587,54 @@ export default function App() {
   // Keyboard controls
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) {
-        return;
-      }
-
+      const hasLocalModalOpen = settingsOpen || guideOpen || statsOpen;
       const hasBlockingModal =
-        settingsOpen ||
-        guideOpen ||
-        statsOpen ||
+        hasLocalModalOpen ||
         Boolean(document.querySelector('.fixed[role="dialog"][aria-modal="true"]'));
 
-      if (hasBlockingModal) {
-        if (e.key === 'Escape' && (settingsOpen || guideOpen || statsOpen)) {
+      const action = resolveKeyboardAction(e, {
+        status: sessionRef.current.status,
+        hasBlockingModal,
+        hasLocalModalOpen,
+        isInteractiveTarget: isInteractiveTargetElement(e.target),
+      });
+
+      if (action.preventDefault) {
+        e.preventDefault();
+      }
+
+      switch (action.type) {
+        case 'closeModals':
           setSettingsOpen(false);
           setGuideOpen(false);
           setStatsOpen(false);
-        }
-        return;
-      }
-
-      const target = e.target;
-      const isInteractiveTarget =
-        target instanceof HTMLElement &&
-        Boolean(
-          target.closest(
-            'button, a, input, select, textarea, [role="button"], [role="switch"]'
-          )
-        );
-
-      const key = e.key;
-      const currentStatus = sessionRef.current.status;
-      if (currentStatus === 'title' || currentStatus === 'gameover') {
-        if ((key === 'Enter' || key === ' ') && !e.repeat && !isInteractiveTarget) {
-          e.preventDefault();
+          break;
+        case 'startGame':
           startNewGame(modeRef.current);
-        }
-        return;
-      }
-
-      if (currentStatus === 'paused') {
-        if ((key === 'p' || key === 'P' || key === 'Escape') && !e.repeat) {
-          e.preventDefault();
+          break;
+        case 'move':
+          move(action.direction);
+          break;
+        case 'rotate':
+          rotate(action.direction);
+          break;
+        case 'softDrop':
+          stepGravity(true);
+          break;
+        case 'hardDrop':
+          hardDrop();
+          break;
+        case 'hold':
+          holdCurrent();
+          break;
+        case 'togglePause':
           togglePause();
-        } else if ((key === 'm' || key === 'M') && !e.repeat) {
-          e.preventDefault();
+          break;
+        case 'toggleSound':
           toggleSound();
-        }
-        return;
-      }
-
-      if (key === 'ArrowLeft') {
-        e.preventDefault();
-        move(-1);
-      } else if (key === 'ArrowRight') {
-        e.preventDefault();
-        move(1);
-      } else if ((key === 'ArrowUp' || key === 'x' || key === 'X') && !e.repeat) {
-        e.preventDefault();
-        rotate(1);
-      } else if ((key === 'z' || key === 'Z') && !e.repeat) {
-        e.preventDefault();
-        rotate(-1);
-      } else if (key === 'ArrowDown') {
-        e.preventDefault();
-        stepGravity(true);
-      } else if (key === ' ' && !e.repeat && !isInteractiveTarget) {
-        e.preventDefault();
-        hardDrop();
-      } else if ((key === 'c' || key === 'C' || key === 'Shift') && !e.repeat) {
-        e.preventDefault();
-        holdCurrent();
-      } else if ((key === 'p' || key === 'P' || key === 'Escape') && !e.repeat) {
-        e.preventDefault();
-        togglePause();
-      } else if ((key === 'm' || key === 'M') && !e.repeat) {
-        e.preventDefault();
-        toggleSound();
+          break;
+        case 'none':
+          break;
       }
     };
 

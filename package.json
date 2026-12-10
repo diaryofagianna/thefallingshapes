@@ -8,32 +8,27 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/game/engine.test.ts src/game/lifecycle.test.ts src/game/scoreStore.test.ts src/hooks/useAdaptiveCellSize.test.ts src/utils/shareScore.test.ts src/utils/pwaUpdatePolicy.test.ts",
-    "clean": "rm -rf dist server.js",
+    "test": "tsx --test src/game/engine.test.ts src/game/keyboard.test.ts src/game/lifecycle.test.ts src/game/scoreStore.test.ts src/hooks/useAdaptiveCellSize.test.ts src/utils/shareScore.test.ts src/utils/pwaUpdatePolicy.test.ts",
+    "test:e2e": "playwright test",
+    "clean": "rm -rf dist dev-dist server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-react": "^6.1.1",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3",
-    "motion": "^12.23.24"
+    "react-dom": "^19.0.1"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
+    "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
-    "esbuild": "^0.28.0",
+    "@vitejs/plugin-react": "^6.1.1",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
+    "vite": "^8.3.0",
     "vite-plugin-pwa": "^2.0.0"
   }
 }

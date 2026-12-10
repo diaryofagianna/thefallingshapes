@@ -48,7 +48,8 @@ Open `http://localhost:3000` (append `?autostart=1` to jump directly into gamepl
 
 ```bash
 npm run lint     # TypeScript type-check (tsc --noEmit)
-npm test         # Node unit tests (engine, lifecycle, responsive sizing, share fallback)
+npm test         # Node unit tests (engine, keyboard, lifecycle, responsive sizing, share fallback)
+npm run test:e2e # Playwright browser E2E tests
 npm run build    # Production bundle + PWA service worker & manifest
 npm run preview  # Preview production build locally
 ```
