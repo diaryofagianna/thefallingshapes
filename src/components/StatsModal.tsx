@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { getSavedScores } from '../game/scoreStore';
+import { useRef, useState } from 'react';
+import { formatDuration, getSavedScores } from '../game/scoreStore';
 import type { GameMode, GameStats } from '../game/types';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 interface StatsModalProps {
   open: boolean;
@@ -8,15 +9,10 @@ interface StatsModalProps {
   onClose: () => void;
 }
 
-function formatDuration(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  if (mins === 0) return `${secs}s`;
-  return `${mins}m ${secs}s`;
-}
-
 export function StatsModal({ open, stats, onClose }: StatsModalProps) {
   const [tab, setTab] = useState<GameMode>('marathon');
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useAccessibleDialog(open, onClose, dialogRef);
 
   if (!open) return null;
 
@@ -27,9 +23,18 @@ export function StatsModal({ open, stats, onClose }: StatsModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#321E14]/65 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Journal and statistics"
+      aria-labelledby="stats-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-[400px] rounded-[26px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-[6px] shadow-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-[400px] rounded-[26px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-[6px] shadow-2xl"
+      >
         <div className="rounded-[20px] bg-[#FAF0DC] p-5 border border-[#321E14]/20 max-h-[85vh] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -43,6 +48,7 @@ export function StatsModal({ open, stats, onClose }: StatsModalProps) {
                 mémoires
               </div>
               <h2
+                id="stats-modal-title"
                 className="text-[24px] font-light text-[#321E14] leading-none"
                 style={{ fontFamily: 'var(--font-archive)' }}
               >
@@ -114,9 +120,14 @@ export function StatsModal({ open, stats, onClose }: StatsModalProps) {
             >
               hall of grace · saved locally
             </div>
-            <div className="flex gap-1 bg-[#F2E5CB] border border-[#321E14]/20 p-0.5 rounded-[8px]">
+            <div
+              role="group"
+              aria-label="Hall of grace mode"
+              className="flex gap-1 bg-[#F2E5CB] border border-[#321E14]/20 p-0.5 rounded-[8px]"
+            >
               <button
                 type="button"
+                aria-pressed={tab === 'marathon'}
                 onClick={() => setTab('marathon')}
                 className={`px-2.5 py-1 rounded-[6px] text-[11px] cursor-pointer transition-colors ${
                   tab === 'marathon'
@@ -129,6 +140,7 @@ export function StatsModal({ open, stats, onClose }: StatsModalProps) {
               </button>
               <button
                 type="button"
+                aria-pressed={tab === 'zen'}
                 onClick={() => setTab('zen')}
                 className={`px-2.5 py-1 rounded-[6px] text-[11px] cursor-pointer transition-colors ${
                   tab === 'zen'

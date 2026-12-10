@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import type { GameSettings } from '../game/types';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 
 interface SettingsModalProps {
   open: boolean;
@@ -13,6 +15,9 @@ export function SettingsModal({
   onUpdate,
   onClose,
 }: SettingsModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useAccessibleDialog(open, onClose, dialogRef);
+
   if (!open) return null;
 
   const toggle = (key: keyof GameSettings) => {
@@ -27,9 +32,18 @@ export function SettingsModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#321E14]/65 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Game settings"
+      aria-labelledby="settings-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-[380px] rounded-[26px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-[6px] shadow-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-[380px] rounded-[26px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-[6px] shadow-2xl"
+      >
         <div className="rounded-[20px] bg-[#FAF0DC] p-5 border border-[#321E14]/20 max-h-[85vh] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -43,6 +57,7 @@ export function SettingsModal({
                 préférences
               </div>
               <h2
+                id="settings-modal-title"
                 className="text-[24px] font-light text-[#321E14] leading-none"
                 style={{ fontFamily: 'var(--font-archive)' }}
               >
@@ -64,7 +79,9 @@ export function SettingsModal({
             {/* Sound Toggle */}
             <div className="flex items-center justify-between py-2 border-b border-[#321E14]/15">
               <div>
-                <div className="text-[14px] text-[#321E14]">sound chimes</div>
+                <div id="setting-sound-label" className="text-[14px] text-[#321E14]">
+                  sound chimes
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   gentle synthesized tones
                 </div>
@@ -72,6 +89,7 @@ export function SettingsModal({
               <button
                 type="button"
                 role="switch"
+                aria-labelledby="setting-sound-label"
                 aria-checked={settings.soundEnabled}
                 onClick={() => toggle('soundEnabled')}
                 className={`px-3 py-1 rounded-[8px] text-[11px] cursor-pointer transition-colors ${
@@ -114,16 +132,20 @@ export function SettingsModal({
             {/* Starting Pace */}
             <div className="flex items-center justify-between py-2 border-b border-[#321E14]/15">
               <div>
-                <div className="text-[14px] text-[#321E14]">starting pace</div>
+                <div id="setting-pace-label" className="text-[14px] text-[#321E14]">
+                  starting pace
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   applies on new game
                 </div>
               </div>
-              <div className="flex gap-1">
+              <div role="group" aria-labelledby="setting-pace-label" className="flex gap-1">
                 {[1, 2, 3, 4, 5].map((lvl) => (
                   <button
                     key={lvl}
                     type="button"
+                    aria-pressed={settings.startLevel === lvl}
+                    aria-label={`Starting pace ${lvl}`}
                     onClick={() => onUpdate({ ...settings, startLevel: lvl })}
                     className={`w-7 h-7 rounded-[7px] text-[11px] tabular-nums cursor-pointer transition-colors ${
                       settings.startLevel === lvl
@@ -141,16 +163,20 @@ export function SettingsModal({
             {/* Next Queue Length */}
             <div className="flex items-center justify-between py-2 border-b border-[#321E14]/15">
               <div>
-                <div className="text-[14px] text-[#321E14]">next queue</div>
+                <div id="setting-next-label" className="text-[14px] text-[#321E14]">
+                  next queue
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   upcoming shapes shown
                 </div>
               </div>
-              <div className="flex gap-1">
+              <div role="group" aria-labelledby="setting-next-label" className="flex gap-1">
                 {([1, 3] as const).map((cnt) => (
                   <button
                     key={cnt}
                     type="button"
+                    aria-pressed={settings.nextCount === cnt}
+                    aria-label={`Show ${cnt} upcoming ${cnt === 1 ? 'shape' : 'shapes'}`}
                     onClick={() => onUpdate({ ...settings, nextCount: cnt })}
                     className={`px-3 py-1 rounded-[7px] text-[11px] tabular-nums cursor-pointer transition-colors ${
                       settings.nextCount === cnt
@@ -168,7 +194,9 @@ export function SettingsModal({
             {/* Ghost Piece */}
             <div className="flex items-center justify-between py-2 border-b border-[#321E14]/15">
               <div>
-                <div className="text-[14px] text-[#321E14]">landing shadow</div>
+                <div id="setting-ghost-label" className="text-[14px] text-[#321E14]">
+                  landing shadow
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   show ghost silhouette
                 </div>
@@ -176,6 +204,7 @@ export function SettingsModal({
               <button
                 type="button"
                 role="switch"
+                aria-labelledby="setting-ghost-label"
                 aria-checked={settings.ghostEnabled}
                 onClick={() => toggle('ghostEnabled')}
                 className={`px-3 py-1 rounded-[8px] text-[11px] cursor-pointer transition-colors ${
@@ -192,7 +221,9 @@ export function SettingsModal({
             {/* Shape Symbols */}
             <div className="flex items-center justify-between py-2 border-b border-[#321E14]/15">
               <div>
-                <div className="text-[14px] text-[#321E14]">shape symbols</div>
+                <div id="setting-symbols-label" className="text-[14px] text-[#321E14]">
+                  shape symbols
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   distinct marks for accessibility
                 </div>
@@ -200,6 +231,7 @@ export function SettingsModal({
               <button
                 type="button"
                 role="switch"
+                aria-labelledby="setting-symbols-label"
                 aria-checked={settings.patternOverlay}
                 onClick={() => toggle('patternOverlay')}
                 className={`px-3 py-1 rounded-[8px] text-[11px] cursor-pointer transition-colors ${
@@ -216,7 +248,9 @@ export function SettingsModal({
             {/* Reduce Motion */}
             <div className="flex items-center justify-between py-2 border-b border-[#321E14]/15">
               <div>
-                <div className="text-[14px] text-[#321E14]">reduce motion</div>
+                <div id="setting-motion-label" className="text-[14px] text-[#321E14]">
+                  reduce motion
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   calm particles &amp; flashes
                 </div>
@@ -224,6 +258,7 @@ export function SettingsModal({
               <button
                 type="button"
                 role="switch"
+                aria-labelledby="setting-motion-label"
                 aria-checked={settings.reduceMotion}
                 onClick={() => toggle('reduceMotion')}
                 className={`px-3 py-1 rounded-[8px] text-[11px] cursor-pointer transition-colors ${
@@ -240,7 +275,9 @@ export function SettingsModal({
             {/* Auto Pause */}
             <div className="flex items-center justify-between py-2">
               <div>
-                <div className="text-[14px] text-[#321E14]">auto-pause on tab switch</div>
+                <div id="setting-autopause-label" className="text-[14px] text-[#321E14]">
+                  auto-pause on tab switch
+                </div>
                 <div className="text-[11px] italic text-[#5F493C]">
                   pause quietly when leaving tab
                 </div>
@@ -248,6 +285,7 @@ export function SettingsModal({
               <button
                 type="button"
                 role="switch"
+                aria-labelledby="setting-autopause-label"
                 aria-checked={settings.autoPauseOnTabSwitch}
                 onClick={() => toggle('autoPauseOnTabSwitch')}
                 className={`px-3 py-1 rounded-[8px] text-[11px] cursor-pointer transition-colors ${

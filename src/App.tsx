@@ -9,6 +9,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { SidePanel } from './components/SidePanel';
 import { StatsModal } from './components/StatsModal';
 import { TitleScreen } from './components/TitleScreen';
+import { UpdateBanner } from './components/UpdateBanner';
 import { AudioEngine } from './game/audio';
 import {
   BOARD_HEIGHT,
@@ -32,10 +33,17 @@ import {
   type SessionEvents,
 } from './game/lifecycle';
 import {
+  accumulateActivePlayMs,
+  consumeFinalPlaySeconds,
+  consumeWholePlaySeconds,
+  createActivePlayTracker,
+} from './game/playTime';
+import {
   getBestScore,
   getSavedScores,
   loadSettings,
   loadStats,
+  recordActivePlayTime,
   recordGameStats,
   saveNewScore,
   saveSettings,
@@ -53,6 +61,7 @@ import type {
   TetrominoType,
 } from './game/types';
 import { useAdaptiveCellSize } from './hooks/useAdaptiveCellSize';
+import { usePWAUpdate } from './hooks/usePWAUpdate';
 
 function collectPieceKeys(piece: Piece): Set<string> {
   const keys = new Set<string>();
@@ -92,7 +101,7 @@ export default function App() {
     createInitialSession(initialSettings.current.startLevel, 'marathon')
   );
   const modeRef = useRef<GameMode>('marathon');
-  const sessionStartMsRef = useRef<number>(Date.now());
+  const playTrackerRef = useRef(createActivePlayTracker());
   const effectIdRef = useRef<number>(1);
   const activeTimeoutsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
@@ -105,6 +114,8 @@ export default function App() {
   const [status, setStatus] = useState<GameStatus>(
     shouldAutostart() ? 'playing' : 'title'
   );
+  const [announcement, setAnnouncement] = useState<string>('');
+  const { showPrompt: showUpdatePrompt, applyUpdate, dismissUpdate } = usePWAUpdate(status);
   const [board, setBoard] = useState<BoardGrid>(() => sessionRef.current.board);
   const [currentPiece, setCurrentPiece] = useState<Piece | null>(null);
   const [ghostPiece, setGhostPiece] = useState<Piece | null>(null);
@@ -258,6 +269,9 @@ export default function App() {
           if (!settingsRef.current.reduceMotion) {
             setLevelFlashKey((k) => k + 1);
           }
+          setAnnouncement(`Cleared ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}, pace ${metrics.level}`);
+        } else {
+          setAnnouncement(`Cleared ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}, ${metrics.score.toLocaleString()} points`);
         }
       }
 
@@ -269,7 +283,7 @@ export default function App() {
 
       if (events.gameOver) {
         audioRef.current?.play('gameover');
-        const elapsedSec = (Date.now() - sessionStartMsRef.current) / 1000;
+        const elapsedSec = consumeFinalPlaySeconds(playTrackerRef.current);
         const updatedStats = recordGameStats({
           mode: next.mode,
           score: next.score,
@@ -289,6 +303,7 @@ export default function App() {
         setLeaderboard(scores);
         setNewestScoreDate(newestDate);
         setBestScore(scores.length > 0 ? scores[0].score : next.score);
+        setAnnouncement(`Game over, ${next.mode} mode, final score ${next.score.toLocaleString()}, ${next.lines} lines`);
       }
     },
     [scheduleTimeout]
@@ -338,14 +353,23 @@ export default function App() {
     }
   }, [syncUIFromSession]);
 
+  const flushActivePlayDuration = useCallback((final = false) => {
+    const seconds = final
+      ? consumeFinalPlaySeconds(playTrackerRef.current)
+      : consumeWholePlaySeconds(playTrackerRef.current);
+    if (seconds > 0) {
+      setStats(recordActivePlayTime(seconds));
+    }
+  }, []);
+
   const startNewGame = useCallback(
     (targetMode: GameMode = modeRef.current) => {
+      flushActivePlayDuration(true);
       clearAllTimeouts();
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
       modeRef.current = targetMode;
-      sessionStartMsRef.current = Date.now();
       setSpawnCells(new Set());
       setLandCells(new Set());
       setParticles([]);
@@ -359,8 +383,9 @@ export default function App() {
         settingsRef.current.startLevel
       );
       syncUIFromSession(state, events);
+      setAnnouncement(`Started ${targetMode} game at pace ${settingsRef.current.startLevel}`);
     },
-    [clearAllTimeouts, syncUIFromSession]
+    [clearAllTimeouts, flushActivePlayDuration, syncUIFromSession]
   );
 
   const togglePause = useCallback(() => {
@@ -368,10 +393,17 @@ export default function App() {
     if (next !== sessionRef.current) {
       sessionRef.current = next;
       setStatus(next.status);
+      if (next.status === 'paused') {
+        flushActivePlayDuration(false);
+        setAnnouncement('Game paused');
+      } else if (next.status === 'playing') {
+        setAnnouncement('Game resumed');
+      }
     }
-  }, []);
+  }, [flushActivePlayDuration]);
 
   const goHome = useCallback(() => {
+    flushActivePlayDuration(true);
     clearAllTimeouts();
     const idle = createInitialSession(
       settingsRef.current.startLevel,
@@ -379,13 +411,16 @@ export default function App() {
     );
     syncUIFromSession(idle);
     setStats(loadStats());
-  }, [clearAllTimeouts, syncUIFromSession]);
+    setAnnouncement('Returned to home screen');
+  }, [clearAllTimeouts, flushActivePlayDuration, syncUIFromSession]);
 
   const toggleSound = useCallback(() => {
+    const nextSound = !settingsRef.current.soundEnabled;
     updateSettings({
       ...settingsRef.current,
-      soundEnabled: !settingsRef.current.soundEnabled,
+      soundEnabled: nextSound,
     });
+    setAnnouncement(nextSound ? 'Sound chimes on' : 'Sound chimes off');
   }, [updateSettings]);
 
   // Sync body dataset.state
@@ -403,23 +438,32 @@ export default function App() {
     };
   }, [clearAllTimeouts, startNewGame]);
 
-  // Page Visibility API auto-pause when leaving tab
+  // Page Visibility API auto-pause + play time flush on hide / unload
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.hidden && settingsRef.current.autoPauseOnTabSwitch) {
-        const paused = setSessionPaused(sessionRef.current, true);
-        if (paused !== sessionRef.current) {
-          sessionRef.current = paused;
-          setStatus(paused.status);
+      if (document.hidden) {
+        flushActivePlayDuration(false);
+        if (settingsRef.current.autoPauseOnTabSwitch) {
+          const paused = setSessionPaused(sessionRef.current, true);
+          if (paused !== sessionRef.current) {
+            sessionRef.current = paused;
+            setStatus(paused.status);
+          }
         }
       }
     };
+    const handlePageHide = () => {
+      flushActivePlayDuration(true);
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () =>
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, []);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [flushActivePlayDuration]);
 
-  // Main rAF simulation loop (gravity, lock delay & line-clear timing)
+  // Main rAF simulation loop (gravity, lock delay, active play timer & line-clear timing)
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -430,6 +474,7 @@ export default function App() {
       const dt = Math.min(rawDt, 50);
 
       const prev = sessionRef.current;
+      accumulateActivePlayMs(playTrackerRef.current, prev.status, dt, document.hidden);
       const clearDelayMs = settingsRef.current.reduceMotion ? 120 : 380;
       const { state: next, events } = tickGameSession(prev, dt, clearDelayMs);
 
@@ -554,6 +599,10 @@ export default function App() {
     >
       <Atmosphere levelFlashKey={levelFlashKey} />
 
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+
       {status === 'title' ? (
         <main className="my-auto w-full flex items-center justify-center relative z-[2]">
           <TitleScreen
@@ -562,6 +611,8 @@ export default function App() {
             onSelectMode={(m) => {
               modeRef.current = m;
               setMode(m);
+              setLeaderboard(getSavedScores(m));
+              setBestScore(getBestScore(m));
             }}
             onStart={() => startNewGame(mode)}
             onOpenGuide={() => setGuideOpen(true)}
@@ -600,7 +651,9 @@ export default function App() {
             aria-label="la chute des formes game board"
           >
             <div className={`game-inner ${isLandscapeMobile ? 'landscape-compact' : ''}`}>
-              {!isLandscapeMobile && (
+              {isLandscapeMobile ? (
+                <h1 className="sr-only">the falling shapes</h1>
+              ) : (
                 <header
                   className={`text-center ${
                     isCompactHeight ? 'mb-1' : 'mb-2.5 max-md:mb-1.5'
@@ -776,6 +829,11 @@ export default function App() {
         <PoeticFooter showOnMobile={status === 'title'} />
       )}
       <OfflineBanner />
+      <UpdateBanner
+        visible={showUpdatePrompt}
+        onApply={applyUpdate}
+        onDismiss={dismissUpdate}
+      />
 
       <SettingsModal
         open={settingsOpen}

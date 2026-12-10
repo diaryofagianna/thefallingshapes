@@ -1,9 +1,15 @@
+import { useRef } from 'react';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
+
 interface GuideModalProps {
   open: boolean;
   onClose: () => void;
 }
 
 export function GuideModal({ open, onClose }: GuideModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useAccessibleDialog(open, onClose, dialogRef);
+
   if (!open) return null;
 
   return (
@@ -11,9 +17,18 @@ export function GuideModal({ open, onClose }: GuideModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#321E14]/65 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="How to play"
+      aria-labelledby="guide-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className="w-full max-w-[400px] rounded-[26px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-[6px] shadow-2xl">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-[400px] rounded-[26px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-[6px] shadow-2xl"
+      >
         <div className="rounded-[20px] bg-[#FAF0DC] p-5 border border-[#321E14]/20 max-h-[85vh] overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -27,6 +42,7 @@ export function GuideModal({ open, onClose }: GuideModalProps) {
                 petit guide
               </div>
               <h2
+                id="guide-modal-title"
                 className="text-[24px] font-light text-[#321E14] leading-none"
                 style={{ fontFamily: 'var(--font-archive)' }}
               >

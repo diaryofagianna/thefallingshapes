@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { useAccessibleDialog } from '../hooks/useAccessibleDialog';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -9,6 +10,9 @@ interface PWAInstallButtonProps {
 export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const iosDialogRef = useRef<HTMLDivElement>(null);
+  const closeIOSGuide = useCallback(() => setShowIOSGuide(false), []);
+  useAccessibleDialog(showIOSGuide, closeIOSGuide, iosDialogRef);
 
   if (isInstalled) {
     return null;
@@ -50,11 +54,21 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#321E14]/65 p-4"
             role="dialog"
             aria-modal="true"
-            aria-label="Install on iPhone or iPad"
+            aria-labelledby="ios-install-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                closeIOSGuide();
+              }
+            }}
           >
-            <div className="w-full max-w-xs rounded-[22px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-1.5 shadow-2xl">
+            <div
+              ref={iosDialogRef}
+              tabIndex={-1}
+              className="w-full max-w-xs rounded-[22px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-1.5 shadow-2xl"
+            >
               <div className="rounded-[17px] bg-[#FAF0DC] p-5 text-center border border-[#321E14]/20">
                 <h3
+                  id="ios-install-title"
                   className="text-[22px] font-light text-[#321E14]"
                   style={{ fontFamily: 'var(--font-archive)' }}
                 >

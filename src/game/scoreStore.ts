@@ -5,6 +5,36 @@ const SETTINGS_KEY = 'gianna_tetris_settings';
 const STATS_KEY = 'gianna_tetris_stats';
 const MAX_ENTRIES_PER_MODE = 5;
 
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+function resolveStorage(storage?: StorageLike): StorageLike | null {
+  if (storage) return storage;
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeNonNegativeInt(value: unknown, fallback = 0): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.round(value));
+}
+
+export function formatDuration(seconds: number): string {
+  const safeSeconds = sanitizeNonNegativeInt(seconds, 0);
+  const hours = Math.floor(safeSeconds / 3600);
+  const mins = Math.floor((safeSeconds % 3600) / 60);
+  const secs = safeSeconds % 60;
+  if (hours > 0) return `${hours}h ${mins}m ${secs}s`;
+  if (mins === 0) return `${secs}s`;
+  return `${mins}m ${secs}s`;
+}
+
 export function getDefaultSettings(): GameSettings {
   const prefersReduced =
     typeof window !== 'undefined' &&
@@ -21,11 +51,12 @@ export function getDefaultSettings(): GameSettings {
   };
 }
 
-export function loadSettings(): GameSettings {
+export function loadSettings(storage?: StorageLike): GameSettings {
   const defaults = getDefaultSettings();
-  if (typeof window === 'undefined') return defaults;
+  const store = resolveStorage(storage);
+  if (!store) return defaults;
   try {
-    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    const raw = store.getItem(SETTINGS_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
     return {
@@ -66,16 +97,17 @@ export function loadSettings(): GameSettings {
   }
 }
 
-export function saveSettings(settings: GameSettings): void {
-  if (typeof window === 'undefined') return;
+export function saveSettings(settings: GameSettings, storage?: StorageLike): void {
+  const store = resolveStorage(storage);
+  if (!store) return;
   try {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    store.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch {
     // Ignore storage quota errors
   }
 }
 
-export function loadStats(): GameStats {
+export function loadStats(storage?: StorageLike): GameStats {
   const empty: GameStats = {
     gamesPlayed: 0,
     totalLines: 0,
@@ -84,91 +116,146 @@ export function loadStats(): GameStats {
     bestZenScore: 0,
     bestCombo: 0,
   };
-  if (typeof window === 'undefined') return empty;
+  const store = resolveStorage(storage);
+  if (!store) return empty;
   try {
-    const raw = window.localStorage.getItem(STATS_KEY);
+    const raw = store.getItem(STATS_KEY);
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<GameStats>;
     return {
-      gamesPlayed: typeof parsed.gamesPlayed === 'number' ? parsed.gamesPlayed : 0,
-      totalLines: typeof parsed.totalLines === 'number' ? parsed.totalLines : 0,
-      totalPlaySeconds:
-        typeof parsed.totalPlaySeconds === 'number' ? parsed.totalPlaySeconds : 0,
-      bestMarathonScore:
-        typeof parsed.bestMarathonScore === 'number' ? parsed.bestMarathonScore : 0,
-      bestZenScore: typeof parsed.bestZenScore === 'number' ? parsed.bestZenScore : 0,
-      bestCombo: typeof parsed.bestCombo === 'number' ? parsed.bestCombo : 0,
+      gamesPlayed: sanitizeNonNegativeInt(parsed.gamesPlayed, 0),
+      totalLines: sanitizeNonNegativeInt(parsed.totalLines, 0),
+      totalPlaySeconds: sanitizeNonNegativeInt(parsed.totalPlaySeconds, 0),
+      bestMarathonScore: sanitizeNonNegativeInt(parsed.bestMarathonScore, 0),
+      bestZenScore: sanitizeNonNegativeInt(parsed.bestZenScore, 0),
+      bestCombo: sanitizeNonNegativeInt(parsed.bestCombo, 0),
     };
   } catch {
     return empty;
   }
 }
 
-export function recordGameStats(run: {
-  mode: GameMode;
-  score: number;
-  lines: number;
-  maxCombo: number;
-  durationSeconds: number;
-}): GameStats {
-  const prev = loadStats();
-  const next: GameStats = {
-    gamesPlayed: prev.gamesPlayed + 1,
-    totalLines: prev.totalLines + run.lines,
-    totalPlaySeconds: prev.totalPlaySeconds + Math.max(0, Math.round(run.durationSeconds)),
-    bestMarathonScore:
-      run.mode === 'marathon'
-        ? Math.max(prev.bestMarathonScore, run.score)
-        : prev.bestMarathonScore,
-    bestZenScore:
-      run.mode === 'zen' ? Math.max(prev.bestZenScore, run.score) : prev.bestZenScore,
-    bestCombo: Math.max(prev.bestCombo, run.maxCombo),
-  };
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(STATS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
+function saveStats(stats: GameStats, storage?: StorageLike): void {
+  const store = resolveStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore storage quota errors
   }
+}
+
+export function recordActivePlayTime(
+  durationSeconds: number,
+  storage?: StorageLike
+): GameStats {
+  const safeSeconds = sanitizeNonNegativeInt(durationSeconds, 0);
+  const prev = loadStats(storage);
+  if (safeSeconds <= 0) {
+    return prev;
+  }
+  const next: GameStats = {
+    ...prev,
+    totalPlaySeconds: prev.totalPlaySeconds + safeSeconds,
+  };
+  saveStats(next, storage);
   return next;
 }
 
-export function getSavedScores(mode?: GameMode): ScoreEntry[] {
-  if (typeof window === 'undefined') return [];
+export function recordGameStats(
+  run: {
+    mode: GameMode;
+    score: number;
+    lines: number;
+    maxCombo: number;
+    durationSeconds: number;
+  },
+  storage?: StorageLike
+): GameStats {
+  const prev = loadStats(storage);
+  const safeScore = sanitizeNonNegativeInt(run.score, 0);
+  const safeLines = sanitizeNonNegativeInt(run.lines, 0);
+  const safeCombo = sanitizeNonNegativeInt(run.maxCombo, 0);
+  const safeDuration = sanitizeNonNegativeInt(run.durationSeconds, 0);
+
+  const next: GameStats = {
+    gamesPlayed: prev.gamesPlayed + 1,
+    totalLines: prev.totalLines + safeLines,
+    totalPlaySeconds: prev.totalPlaySeconds + safeDuration,
+    bestMarathonScore:
+      run.mode === 'marathon'
+        ? Math.max(prev.bestMarathonScore, safeScore)
+        : prev.bestMarathonScore,
+    bestZenScore:
+      run.mode === 'zen' ? Math.max(prev.bestZenScore, safeScore) : prev.bestZenScore,
+    bestCombo: Math.max(prev.bestCombo, safeCombo),
+  };
+  saveStats(next, storage);
+  return next;
+}
+
+function readNormalizedScores(storage?: StorageLike): ScoreEntry[] {
+  const store = resolveStorage(storage);
+  if (!store) return [];
   try {
-    const raw = window.localStorage.getItem(SCORES_KEY);
+    const raw = store.getItem(SCORES_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const normalized: ScoreEntry[] = parsed
+    return parsed
       .filter(
-        (entry): entry is Partial<ScoreEntry> & { score: number; lines: number; level: number; date: number } =>
+        (
+          entry
+        ): entry is Partial<ScoreEntry> & {
+          score: number;
+          lines: number;
+          level: number;
+          date: number;
+        } =>
           typeof entry === 'object' &&
           entry !== null &&
           typeof entry.score === 'number' &&
+          Number.isFinite(entry.score) &&
           typeof entry.lines === 'number' &&
+          Number.isFinite(entry.lines) &&
           typeof entry.level === 'number' &&
-          typeof entry.date === 'number'
+          Number.isFinite(entry.level) &&
+          typeof entry.date === 'number' &&
+          Number.isFinite(entry.date)
       )
       .map((entry) => ({
-        score: entry.score,
-        lines: entry.lines,
-        level: entry.level,
+        score: sanitizeNonNegativeInt(entry.score, 0),
+        lines: sanitizeNonNegativeInt(entry.lines, 0),
+        level: Math.max(1, sanitizeNonNegativeInt(entry.level, 1)),
         mode: entry.mode === 'zen' ? 'zen' : 'marathon',
-        maxCombo: typeof entry.maxCombo === 'number' ? entry.maxCombo : 0,
+        maxCombo: sanitizeNonNegativeInt(entry.maxCombo, 0),
         date: entry.date,
       }));
-
-    const filtered = mode ? normalized.filter((e) => e.mode === mode) : normalized;
-    return filtered.sort((a, b) => b.score - a.score).slice(0, MAX_ENTRIES_PER_MODE);
   } catch {
     return [];
   }
 }
 
-export function getBestScore(mode: GameMode = 'marathon'): number {
-  const scores = getSavedScores(mode);
+function sortAndCapModeScores(entries: ScoreEntry[], targetMode: GameMode): ScoreEntry[] {
+  return entries
+    .filter((entry) => entry.mode === targetMode)
+    .sort((a, b) => b.score - a.score || b.date - a.date)
+    .slice(0, MAX_ENTRIES_PER_MODE);
+}
+
+export function getSavedScores(mode?: GameMode, storage?: StorageLike): ScoreEntry[] {
+  const normalized = readNormalizedScores(storage);
+  if (mode) {
+    return sortAndCapModeScores(normalized, mode);
+  }
+  return [
+    ...sortAndCapModeScores(normalized, 'marathon'),
+    ...sortAndCapModeScores(normalized, 'zen'),
+  ];
+}
+
+export function getBestScore(mode: GameMode = 'marathon', storage?: StorageLike): number {
+  const scores = getSavedScores(mode, storage);
   return scores.length > 0 ? scores[0].score : 0;
 }
 
@@ -177,22 +264,34 @@ export function saveNewScore(
   lines: number,
   level: number,
   mode: GameMode,
-  maxCombo: number
+  maxCombo: number,
+  options: { storage?: StorageLike; now?: number } = {}
 ): { scores: ScoreEntry[]; newestDate: number } {
-  const newestDate = Date.now();
-  const all = getSavedScores();
-  const entry: ScoreEntry = { score, lines, level, mode, maxCombo, date: newestDate };
-  const marathonScores = [...all.filter((s) => s.mode === 'marathon'), ...(mode === 'marathon' ? [entry] : [])]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, MAX_ENTRIES_PER_MODE);
-  const zenScores = [...all.filter((s) => s.mode === 'zen'), ...(mode === 'zen' ? [entry] : [])]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, MAX_ENTRIES_PER_MODE);
+  const newestDate = options.now ?? Date.now();
+  const all = readNormalizedScores(options.storage);
+  const entry: ScoreEntry = {
+    score: sanitizeNonNegativeInt(score, 0),
+    lines: sanitizeNonNegativeInt(lines, 0),
+    level: Math.max(1, sanitizeNonNegativeInt(level, 1)),
+    mode,
+    maxCombo: sanitizeNonNegativeInt(maxCombo, 0),
+    date: newestDate,
+  };
+
+  const marathonScores = sortAndCapModeScores(
+    mode === 'marathon' ? [...all, entry] : all,
+    'marathon'
+  );
+  const zenScores = sortAndCapModeScores(
+    mode === 'zen' ? [...all, entry] : all,
+    'zen'
+  );
 
   const combined = [...marathonScores, ...zenScores];
-  if (typeof window !== 'undefined') {
+  const store = resolveStorage(options.storage);
+  if (store) {
     try {
-      window.localStorage.setItem(SCORES_KEY, JSON.stringify(combined));
+      store.setItem(SCORES_KEY, JSON.stringify(combined));
     } catch {
       // Ignore storage quota errors
     }

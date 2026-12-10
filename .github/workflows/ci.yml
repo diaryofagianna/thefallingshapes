@@ -34,5 +34,5 @@ jobs:
 
       - name: Verify GitHub Pages subpath build
         env:
-          VITE_BASE_PATH: /la-chute-des-formes/
+          VITE_BASE_PATH: /thefallingshapes/
         run: npm run build

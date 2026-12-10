@@ -8,7 +8,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/game/engine.test.ts src/game/lifecycle.test.ts src/hooks/useAdaptiveCellSize.test.ts src/utils/shareScore.test.ts",
+    "test": "tsx --test src/game/engine.test.ts src/game/lifecycle.test.ts src/game/scoreStore.test.ts src/hooks/useAdaptiveCellSize.test.ts src/utils/shareScore.test.ts src/utils/pwaUpdatePolicy.test.ts",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },
@@ -30,7 +30,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.28.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",

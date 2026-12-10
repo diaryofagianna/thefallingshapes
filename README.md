@@ -58,7 +58,7 @@ npm run preview  # Preview production build locally
 The Vite config reads `VITE_BASE_PATH` (default `/`), while the Web App Manifest uses relative `start_url: "./"`, `scope: "./"`, and relative icon URLs so PWA installation and service-worker caching work both at domain root (`/`) and under repository subpaths:
 
 ```bash
-VITE_BASE_PATH=/la-chute-des-formes/ npm run build
+VITE_BASE_PATH=/thefallingshapes/ npm run build
 ```
 
 When testing a subpath locally, serve `dist/` under that mount path (or use `npm run preview` with `--base`) and verify both `manifest.webmanifest` and `sw.js` resolve inside the subpath.

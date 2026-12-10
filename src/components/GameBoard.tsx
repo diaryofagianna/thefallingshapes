@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, TouchEvent } from 'react';
 import {
   BOARD_HEIGHT,
@@ -80,9 +80,22 @@ export function GameBoard({
   onSwipeUp,
 }: GameBoardProps) {
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const resumeBtnRef = useRef<HTMLButtonElement>(null);
+  const playAgainBtnRef = useRef<HTMLButtonElement>(null);
+  const prevStatusRef = useRef<GameStatus>(status);
   const [shareState, setShareState] = useState<'idle' | ShareOutcome>('idle');
   const [manualShareText, setManualShareText] = useState<string | null>(null);
   const clearingSet = new Set(clearingRows);
+
+  useEffect(() => {
+    const prevStatus = prevStatusRef.current;
+    prevStatusRef.current = status;
+    if (status === 'paused' && prevStatus !== 'paused') {
+      resumeBtnRef.current?.focus();
+    } else if (status === 'gameover' && prevStatus !== 'gameover') {
+      playAgainBtnRef.current?.focus();
+    }
+  }, [status]);
 
   const activeMap = new Map<string, string>();
   if (currentPiece) {
@@ -159,8 +172,8 @@ export function GameBoard({
         data-testid="game-board"
         className="board-grid touch-none select-none"
         style={{ '--cell-size': `${cellSize}px` } as CSSProperties}
-        role="grid"
-        aria-label="Falling shapes game board"
+        role="img"
+        aria-label={`Falling shapes board, ${mode} mode, ${score.toLocaleString()} points, ${lines} lines`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -238,14 +251,15 @@ export function GameBoard({
         role="dialog"
         aria-modal={status === 'paused'}
         aria-hidden={status !== 'paused'}
-        aria-label="Game paused"
+        aria-labelledby="pause-overlay-title"
         className={`absolute inset-0 rounded-[14px] bg-[#FAF0DC]/95 flex flex-col justify-center items-center gap-3 p-5 z-10 transition-opacity duration-200 ${
           status === 'paused'
-            ? 'opacity-100 pointer-events-auto'
-            : 'opacity-0 pointer-events-none'
+            ? 'opacity-100 pointer-events-auto visible'
+            : 'opacity-0 pointer-events-none invisible'
         }`}
       >
         <div
+          id="pause-overlay-title"
           style={{
             fontFamily: 'var(--font-whisper)',
             fontSize: '34px',
@@ -262,6 +276,7 @@ export function GameBoard({
         </p>
         <div className="flex flex-col gap-2 w-full max-w-[170px] mt-1">
           <button
+            ref={resumeBtnRef}
             type="button"
             disabled={status !== 'paused'}
             onClick={onResume}
@@ -297,14 +312,15 @@ export function GameBoard({
         role="dialog"
         aria-modal={status === 'gameover'}
         aria-hidden={status !== 'gameover'}
-        aria-label="Game over summary"
+        aria-labelledby="gameover-overlay-title"
         className={`absolute inset-0 rounded-[14px] bg-[#FAF0DC]/96 flex flex-col justify-center items-center gap-2.5 p-4 z-10 transition-opacity duration-300 overflow-y-auto ${
           status === 'gameover'
-            ? 'opacity-100 pointer-events-auto'
-            : 'opacity-0 pointer-events-none'
+            ? 'opacity-100 pointer-events-auto visible'
+            : 'opacity-0 pointer-events-none invisible'
         }`}
       >
         <div
+          id="gameover-overlay-title"
           className="leading-none"
           style={{
             fontFamily: 'var(--font-memory)',
@@ -405,6 +421,7 @@ export function GameBoard({
 
         <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
           <button
+            ref={playAgainBtnRef}
             type="button"
             data-start="true"
             onClick={onRestart}
