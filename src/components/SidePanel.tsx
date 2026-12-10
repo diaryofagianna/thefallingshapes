@@ -35,6 +35,7 @@ function MiniShapeGrid({
     <div
       className={`grid gap-[2px] transition-opacity ${dimmed ? 'opacity-45' : ''}`}
       style={{ gridTemplateColumns: `repeat(${def.shape[0].length}, 10px)` }}
+      role="img"
       aria-label={def.name}
     >
       {def.shape.flatMap((row, rIdx) =>
@@ -259,16 +260,19 @@ export function SidePanel({
       )}
 
       {/* Quiet streak notice */}
-      {(combo >= 2 || backToBack) && (
-        <div
-          className="text-center text-[11px] tabular-nums font-medium"
-          style={{ fontFamily: 'var(--font-present)', color: 'var(--reading-ink)' }}
-        >
-          {backToBack ? 'b2b quatuor' : ''}
-          {backToBack && combo >= 2 ? ' · ' : ''}
-          {combo >= 2 ? `${combo}× combo` : ''}
-        </div>
-      )}
+      <div
+        className="text-center text-[11px] tabular-nums font-medium min-h-[16px]"
+        style={{ fontFamily: 'var(--font-present)', color: 'var(--reading-ink)' }}
+        aria-live="polite"
+      >
+        {combo >= 2 || backToBack ? (
+          <>
+            {backToBack ? 'b2b quatuor' : ''}
+            {backToBack && combo >= 2 ? ' · ' : ''}
+            {combo >= 2 ? `${combo}× combo` : ''}
+          </>
+        ) : null}
+      </div>
 
       {/* Action Buttons */}
       <div className="flex flex-col gap-[6px]">

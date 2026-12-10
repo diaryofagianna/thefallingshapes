@@ -245,6 +245,7 @@ export function MobileControls({
   if (isLandscapeMobile) {
     return (
       <div
+        role="group"
         className={`flex flex-col gap-1.5 ${isCompactWidth ? 'w-[96px]' : 'w-[112px]'} shrink-0`}
         aria-label="Landscape touch controls"
       >
@@ -336,6 +337,7 @@ export function MobileControls({
 
   return (
     <div
+      role="group"
       className={`hidden max-md:flex flex-col ${
         isCompactHeight ? 'gap-1.5 mt-2' : 'gap-2 mt-2.5'
       } items-center w-full`}

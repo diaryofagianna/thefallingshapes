@@ -67,13 +67,13 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
               className="w-full max-w-xs rounded-[22px] bg-[#FAF0DC] border-[1.5px] border-[#321E14] p-1.5 shadow-2xl"
             >
               <div className="rounded-[17px] bg-[#FAF0DC] p-5 text-center border border-[#321E14]/20">
-                <h3
+                <h2
                   id="ios-install-title"
                   className="text-[22px] font-light text-[#321E14]"
                   style={{ fontFamily: 'var(--font-archive)' }}
                 >
                   add to home screen
-                </h3>
+                </h2>
                 <p
                   className="mt-2.5 text-[13px] leading-relaxed text-[#5F493C]"
                   style={{ fontFamily: 'var(--font-voice)' }}

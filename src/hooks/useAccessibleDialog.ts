@@ -25,6 +25,8 @@ export function useAccessibleDialog(
 
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     const dialogEl = dialogRef.current;
     if (dialogEl) {
@@ -74,6 +76,7 @@ export function useAccessibleDialog(
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
+      document.body.style.overflow = prevOverflow;
       if (previousFocusRef.current && previousFocusRef.current.isConnected) {
         previousFocusRef.current.focus();
       }

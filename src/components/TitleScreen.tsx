@@ -250,7 +250,7 @@ export function TitleScreen({
 
           {/* Flat control hint */}
           <p
-            className="mt-5 text-[9.5px] tracking-[0.02em] whitespace-nowrap max-sm:hidden"
+            className="mt-5 text-[9.5px] tracking-[0.02em] leading-relaxed text-balance max-sm:hidden"
             style={{
               fontFamily: 'var(--font-present)',
               color: 'var(--reading-ink-muted)',

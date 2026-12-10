@@ -122,6 +122,7 @@ export function SettingsModal({
                 min={0}
                 max={100}
                 value={Math.round(settings.volume * 100)}
+                aria-valuetext={`${Math.round(settings.volume * 100)}%`}
                 onChange={(e) =>
                   onUpdate({ ...settings, volume: Number(e.target.value) / 100 })
                 }

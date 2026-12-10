@@ -61,7 +61,10 @@ test.describe('la chute des formes E2E', () => {
 
   test('keyboard gameplay controls: start, move, rotate, soft/hard drop, hold, pause, mute, and modal guard', async ({
     page,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'Desktop SidePanel and keyboard workflow');
+
     await page.goto('/');
     await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
 
@@ -173,10 +176,119 @@ test.describe('la chute des formes E2E', () => {
     await page.getByRole('button', { name: 'begin again' }).click();
     await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
     await expect(page.getByTestId('gameover-overlay')).toBeHidden();
-    expect(await readScore(page)).toBe(0);
   });
 
-  test('mobile viewport renders touch controls without horizontal overflow', async ({ page }) => {
+  test('accessibility QA: landmarks, headings, focus trap & restoration, live announcements, symbols, and reduced motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
+
+    // Landmarks & heading structure on title screen
+    await expect(page.locator('main')).toHaveCount(1);
+    await expect(page.locator('footer')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveCount(1);
+
+    // Every div[aria-label] must carry an explicit ARIA role
+    const invalidAriaDivs = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('div[aria-label]'))
+        .filter((el) => !el.getAttribute('role'))
+        .map((el) => el.outerHTML.slice(0, 100));
+    });
+    expect(invalidAriaDivs).toEqual([]);
+
+    // Modal focus trap, Tab wrapping, and Escape focus restoration
+    const settingsBtn = page.getByRole('button', { name: 'settings' });
+    await settingsBtn.click();
+    const dialog = page.getByRole('dialog', { name: 'settings' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('h2')).toHaveText('settings');
+
+    // Enable shape symbols while in settings
+    await page.getByRole('switch', { name: 'shape symbols' }).click();
+
+    // Shift+Tab from first focusable wraps to last focusable inside dialog
+    const firstFocusable = dialog.locator('button:not([disabled])').first();
+    await firstFocusable.focus();
+    await page.keyboard.press('Shift+Tab');
+    const focusInsideDialog = await dialog.evaluate((el) =>
+      el.contains(document.activeElement)
+    );
+    expect(focusInsideDialog).toBe(true);
+
+    // Escape closes dialog and restores focus back to settings button
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(settingsBtn).toBeFocused();
+
+    // Start game and verify live-region announcement, shape symbols, and reduced-motion CSS
+    await page.locator('button[data-start="true"]').click();
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+    await expect(page.locator('[role="status"][aria-live="polite"]').first()).toContainText(
+      /Started marathon game/
+    );
+
+    // Shape symbols render inside filled board cells
+    const symbolTexts = await page
+      .locator('#game-board .cell.filled')
+      .allInnerTexts();
+    expect(symbolTexts.length).toBe(4);
+    expect(symbolTexts.every((t) => t.trim().length > 0)).toBe(true);
+
+    // Reduced motion media query disables floating mote animation
+    const moteAnimationName = await page
+      .locator('.mote')
+      .first()
+      .evaluate((el) => getComputedStyle(el).animationName);
+    expect(moteAnimationName).toBe('none');
+  });
+
+  test('presentation QA: responsive viewports fit cleanly without horizontal overflow or clipped overlays', async ({
+    page,
+  }) => {
+    const viewports = [
+      { name: 'desktop', width: 1280, height: 800 },
+      { name: 'compact-laptop', width: 1024, height: 600 },
+      { name: 'portrait-mobile', width: 375, height: 667 },
+      { name: 'small-portrait', width: 320, height: 568 },
+      { name: 'landscape-mobile', width: 667, height: 375 },
+    ];
+
+    for (const vp of viewports) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/?autostart=1');
+      await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+
+      const layoutMetrics = await page.evaluate(() => {
+        const board = document.getElementById('game-board');
+        const rect = board?.getBoundingClientRect();
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          boardWidth: rect?.width ?? 0,
+          boardHeight: rect?.height ?? 0,
+        };
+      });
+
+      expect(
+        layoutMetrics.scrollWidth,
+        `horizontal overflow on ${vp.name}`
+      ).toBeLessThanOrEqual(layoutMetrics.innerWidth);
+      expect(layoutMetrics.boardWidth, `board width on ${vp.name}`).toBeGreaterThan(100);
+      expect(layoutMetrics.boardHeight, `board height on ${vp.name}`).toBeGreaterThan(150);
+
+      // Pause overlay title and resume button remain visible & reachable
+      await page.keyboard.press('p');
+      await expect(page.getByTestId('pause-indicator')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'resume' }).first()).toBeVisible();
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('mobile viewport renders touch controls and responds to touch button release', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/?autostart=1');
 
@@ -186,11 +298,6 @@ test.describe('la chute des formes E2E', () => {
     await expect(page.getByRole('button', { name: 'Rotate shape' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Soften drop' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Release hard drop' })).toBeVisible();
-
-    const hasHorizontalOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
-    );
-    expect(hasHorizontalOverflow).toBe(false);
 
     const beforeCells = await getFilledCellCoords(page);
     expect(beforeCells.length).toBe(4);

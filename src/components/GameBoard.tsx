@@ -215,6 +215,7 @@ export function GameBoard({
         className="board-grid touch-none select-none"
         style={{ '--cell-size': `${cellSize}px` } as CSSProperties}
         role="img"
+        aria-hidden={status === 'paused' || status === 'gameover'}
         aria-label={`Falling shapes board, ${mode} mode, ${score.toLocaleString()} points, ${lines} lines`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -295,57 +296,59 @@ export function GameBoard({
         aria-modal={status === 'paused'}
         aria-hidden={status !== 'paused'}
         aria-labelledby="pause-overlay-title"
-        className={`absolute inset-0 rounded-[14px] bg-[#FAF0DC]/95 flex flex-col justify-center items-center gap-3 p-5 z-10 transition-opacity duration-200 ${
+        className={`absolute inset-0 rounded-[14px] bg-[#FAF0DC]/95 flex flex-col items-center p-4 z-10 transition-opacity duration-200 overflow-y-auto ${
           status === 'paused'
             ? 'opacity-100 pointer-events-auto visible'
             : 'opacity-0 pointer-events-none invisible'
         }`}
       >
-        <div
-          id="pause-overlay-title"
-          style={{
-            fontFamily: 'var(--font-whisper)',
-            fontSize: '34px',
-            color: 'var(--reading-ink)',
-          }}
-        >
-          en pause
-        </div>
-        <p
-          className="text-[12px] italic text-[#5F493C]"
-          style={{ fontFamily: 'var(--font-voice)' }}
-        >
-          take a quiet breath
-        </p>
-        <div className="flex flex-col gap-2 w-full max-w-[170px] mt-1">
-          <button
-            ref={resumeBtnRef}
-            type="button"
-            disabled={status !== 'paused'}
-            onClick={onResume}
-            className="px-4 py-2 rounded-[10px] text-[13px] bg-[#F15F57] text-[#321E14] border border-[#321E14] font-medium hover:bg-[#FAB4B4] transition-colors cursor-pointer whitespace-nowrap"
+        <div className="my-auto flex flex-col items-center gap-3 w-full">
+          <div
+            id="pause-overlay-title"
+            style={{
+              fontFamily: 'var(--font-whisper)',
+              fontSize: '34px',
+              color: 'var(--reading-ink)',
+            }}
+          >
+            en pause
+          </div>
+          <p
+            className="text-[12px] italic text-[#5F493C]"
             style={{ fontFamily: 'var(--font-voice)' }}
           >
-            resume
-          </button>
-          <button
-            type="button"
-            disabled={status !== 'paused'}
-            onClick={onOpenSettings}
-            className="px-4 py-2 rounded-[10px] text-[12px] border border-[#321E14]/35 text-[#321E14] hover:bg-[#F2E5CB] transition-colors cursor-pointer whitespace-nowrap"
-            style={{ fontFamily: 'var(--font-voice)' }}
-          >
-            settings
-          </button>
-          <button
-            type="button"
-            disabled={status !== 'paused'}
-            onClick={onGoHome}
-            className="px-4 py-2 rounded-[10px] text-[12px] text-[#5F493C] hover:text-[#321E14] transition-colors cursor-pointer whitespace-nowrap"
-            style={{ fontFamily: 'var(--font-voice)' }}
-          >
-            return home
-          </button>
+            take a quiet breath
+          </p>
+          <div className="flex flex-col gap-2 w-full max-w-[170px] mt-1">
+            <button
+              ref={resumeBtnRef}
+              type="button"
+              disabled={status !== 'paused'}
+              onClick={onResume}
+              className="px-4 py-2 rounded-[10px] text-[13px] bg-[#F15F57] text-[#321E14] border border-[#321E14] font-medium hover:bg-[#FAB4B4] transition-colors cursor-pointer whitespace-nowrap"
+              style={{ fontFamily: 'var(--font-voice)' }}
+            >
+              resume
+            </button>
+            <button
+              type="button"
+              disabled={status !== 'paused'}
+              onClick={onOpenSettings}
+              className="px-4 py-2 rounded-[10px] text-[12px] border border-[#321E14]/35 text-[#321E14] hover:bg-[#F2E5CB] transition-colors cursor-pointer whitespace-nowrap"
+              style={{ fontFamily: 'var(--font-voice)' }}
+            >
+              settings
+            </button>
+            <button
+              type="button"
+              disabled={status !== 'paused'}
+              onClick={onGoHome}
+              className="px-4 py-2 rounded-[10px] text-[12px] text-[#5F493C] hover:text-[#321E14] transition-colors cursor-pointer whitespace-nowrap"
+              style={{ fontFamily: 'var(--font-voice)' }}
+            >
+              return home
+            </button>
+          </div>
         </div>
       </div>
 
@@ -356,12 +359,13 @@ export function GameBoard({
         aria-modal={status === 'gameover'}
         aria-hidden={status !== 'gameover'}
         aria-labelledby="gameover-overlay-title"
-        className={`absolute inset-0 rounded-[14px] bg-[#FAF0DC]/96 flex flex-col justify-center items-center gap-2.5 p-4 z-10 transition-opacity duration-300 overflow-y-auto ${
+        className={`absolute inset-0 rounded-[14px] bg-[#FAF0DC]/96 flex flex-col items-center p-4 z-10 transition-opacity duration-300 overflow-y-auto ${
           status === 'gameover'
             ? 'opacity-100 pointer-events-auto visible'
             : 'opacity-0 pointer-events-none invisible'
         }`}
       >
+        <div className="my-auto flex flex-col items-center gap-2.5 w-full">
         <div
           id="gameover-overlay-title"
           className="leading-none"
@@ -422,12 +426,18 @@ export function GameBoard({
           >
             hall of grace · {mode}
           </div>
-          <div data-testid="leaderboard-list" className="flex flex-col gap-0.5">
+          <div
+            data-testid="leaderboard-list"
+            role="list"
+            aria-label={`Hall of grace ${mode} leaderboard`}
+            className="flex flex-col gap-0.5"
+          >
             {leaderboard.map((entry, idx) => {
               const isNew = newestScoreDate !== null && entry.date === newestScoreDate;
               return (
                 <div
                   key={`${entry.date}-${idx}`}
+                  role="listitem"
                   className={`lb-row flex justify-between items-center px-[10px] py-[4px] rounded-[8px] text-[13px] ${
                     idx === 0
                       ? 'bg-[#FAD282]/45 text-[#321E14] border border-[#321E14]/25'
@@ -520,6 +530,7 @@ export function GameBoard({
             />
           </div>
         )}
+        </div>
       </div>
     </div>
   );

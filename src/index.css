@@ -25,8 +25,14 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
 body {
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background-color: var(--paper-cream);
   font-family: var(--font-voice);
@@ -34,6 +40,17 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   position: relative;
+}
+
+body[data-state="playing"] {
+  overscroll-behavior-y: contain;
+}
+
+button,
+[role="button"],
+[role="switch"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 button:focus-visible,
@@ -170,6 +187,7 @@ textarea:focus-visible,
   justify-content: center;
   font-size: calc(var(--cell-size, 24px) * 0.48);
   line-height: 1;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -341,13 +359,22 @@ textarea:focus-visible,
   padding: 8px;
 }
 
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 .reduce-motion .mote,
 .reduce-motion .cell.spawn,
 .reduce-motion .cell.land,
 .reduce-motion .cell.clearing,
 .reduce-motion .particle,
 .reduce-motion .score-popup,
-.reduce-motion .level-flash.active {
+.reduce-motion .level-flash.active,
+.reduce-motion .lb-row.new-entry {
   animation: none !important;
 }
 
@@ -358,7 +385,8 @@ textarea:focus-visible,
   .cell.clearing,
   .particle,
   .score-popup,
-  .level-flash.active {
+  .level-flash.active,
+  .lb-row.new-entry {
     animation: none !important;
   }
 }

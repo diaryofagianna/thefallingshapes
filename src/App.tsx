@@ -408,6 +408,7 @@ export default function App() {
     (targetMode: GameMode = modeRef.current) => {
       finalizeUnfinishedRun(sessionRef.current);
       clearAllTimeouts();
+      audioRef.current?.resume();
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
       }
@@ -601,6 +602,7 @@ export default function App() {
 
       if (action.preventDefault) {
         e.preventDefault();
+        audioRef.current?.resume();
       }
 
       switch (action.type) {
@@ -656,7 +658,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen w-full flex flex-col items-center ${
+      className={`min-h-screen min-h-dvh w-full flex flex-col items-center ${
         isLandscapeMobile
           ? 'py-1 px-2'
           : isCompactWidth || isCompactHeight
