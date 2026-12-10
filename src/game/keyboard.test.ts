@@ -24,6 +24,7 @@ function makeContext(overrides: Partial<KeyboardContext> = {}): KeyboardContext 
     hasBlockingModal: false,
     hasLocalModalOpen: false,
     isInteractiveTarget: false,
+    isFormControl: false,
     ...overrides,
   };
 }
@@ -128,7 +129,7 @@ test('title and gameover states start only on non-repeat Enter/Space outside int
   }
 });
 
-test('paused state only accepts P, Escape, and M', () => {
+test('paused state accepts P, Escape, and M when unfocused, and Escape from pause-overlay button', () => {
   const ctx = makeContext({ status: 'paused' });
 
   for (const key of ['p', 'P', 'Escape']) {
@@ -140,18 +141,73 @@ test('paused state only accepts P, Escape, and M', () => {
   for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' ', 'c', 'Enter']) {
     assert.equal(resolveKeyboardAction(makeEvent({ key }), ctx).type, 'none');
   }
-});
 
-test('interactive targets, blocking modals, defaultPrevented, and modifier chords are respected', () => {
-  // Space on focused button should activate the button, not hard-drop
+  // Focused pause-overlay button still allows Escape to resume, while ignoring P/M/arrows
+  const focusedButtonPaused = makeContext({
+    status: 'paused',
+    isInteractiveTarget: true,
+    isFormControl: false,
+  });
   assert.equal(
-    resolveKeyboardAction(
-      makeEvent({ key: ' ' }),
-      makeContext({ status: 'playing', isInteractiveTarget: true })
-    ).type,
+    resolveKeyboardAction(makeEvent({ key: 'Escape' }), focusedButtonPaused).type,
+    'togglePause'
+  );
+  assert.equal(
+    resolveKeyboardAction(makeEvent({ key: 'p' }), focusedButtonPaused).type,
     'none'
   );
+  assert.equal(
+    resolveKeyboardAction(makeEvent({ key: 'm' }), focusedButtonPaused).type,
+    'none'
+  );
+});
 
+test('focused interactive controls and form controls (sliders/inputs) block all gameplay shortcuts', () => {
+  const interactivePlaying = makeContext({
+    status: 'playing',
+    isInteractiveTarget: true,
+    isFormControl: false,
+  });
+
+  for (const key of [
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    ' ',
+    'Enter',
+    'x',
+    'z',
+    'c',
+    'Shift',
+    'p',
+    'm',
+  ]) {
+    assert.equal(
+      resolveKeyboardAction(makeEvent({ key }), interactivePlaying).type,
+      'none',
+      `expected ${key} to be ignored when an interactive control is focused`
+    );
+  }
+
+  const sliderPlaying = makeContext({
+    status: 'playing',
+    isInteractiveTarget: true,
+    isFormControl: true,
+  });
+  const sliderPaused = makeContext({
+    status: 'paused',
+    isInteractiveTarget: true,
+    isFormControl: true,
+  });
+
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'c', 'p', 'm', 'Escape', ' ']) {
+    assert.equal(resolveKeyboardAction(makeEvent({ key }), sliderPlaying).type, 'none');
+    assert.equal(resolveKeyboardAction(makeEvent({ key }), sliderPaused).type, 'none');
+  }
+});
+
+test('blocking modals, defaultPrevented, and modifier chords are respected', () => {
   // Blocking modal intercepts gameplay keys and closes only local modals on Escape
   assert.deepEqual(
     resolveKeyboardAction(

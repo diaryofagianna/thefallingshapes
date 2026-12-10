@@ -14,6 +14,7 @@ export interface KeyboardContext {
   hasBlockingModal: boolean;
   hasLocalModalOpen: boolean;
   isInteractiveTarget: boolean;
+  isFormControl?: boolean;
 }
 
 export type KeyboardAction =
@@ -30,15 +31,44 @@ export type KeyboardAction =
 
 const NO_ACTION: KeyboardAction = { type: 'none', preventDefault: false };
 
+const INTERACTIVE_SELECTOR = [
+  'button',
+  'a[href]',
+  'a',
+  'input',
+  'select',
+  'textarea',
+  '[contenteditable="true"]',
+  '[contenteditable=""]',
+  '[role="button"]',
+  '[role="switch"]',
+  '[role="slider"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="tab"]',
+].join(', ');
+
+const FORM_CONTROL_SELECTOR = [
+  'input',
+  'select',
+  'textarea',
+  '[contenteditable="true"]',
+  '[contenteditable=""]',
+  '[role="slider"]',
+].join(', ');
+
 export function isInteractiveTargetElement(target: EventTarget | null): boolean {
   if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
     return false;
   }
-  return Boolean(
-    target.closest(
-      'button, a, input, select, textarea, [role="button"], [role="switch"]'
-    )
-  );
+  return Boolean(target.closest(INTERACTIVE_SELECTOR));
+}
+
+export function isFormControlElement(target: EventTarget | null): boolean {
+  if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+    return false;
+  }
+  return Boolean(target.closest(FORM_CONTROL_SELECTOR));
 }
 
 export function resolveKeyboardAction(
@@ -61,10 +91,21 @@ export function resolveKeyboardAction(
   }
 
   const { key, repeat } = event;
-  const { status, isInteractiveTarget } = context;
+  const { status, isInteractiveTarget, isFormControl = false } = context;
+
+  if (isFormControl) {
+    return NO_ACTION;
+  }
+
+  if (isInteractiveTarget) {
+    if (status === 'paused' && key === 'Escape' && !repeat) {
+      return { type: 'togglePause', preventDefault: true };
+    }
+    return NO_ACTION;
+  }
 
   if (status === 'title' || status === 'gameover') {
-    if ((key === 'Enter' || key === ' ') && !repeat && !isInteractiveTarget) {
+    if ((key === 'Enter' || key === ' ') && !repeat) {
       return { type: 'startGame', preventDefault: true };
     }
     return NO_ACTION;
@@ -95,7 +136,7 @@ export function resolveKeyboardAction(
   if (key === 'ArrowDown') {
     return { type: 'softDrop', preventDefault: true };
   }
-  if (key === ' ' && !repeat && !isInteractiveTarget) {
+  if (key === ' ' && !repeat) {
     return { type: 'hardDrop', preventDefault: true };
   }
   if ((key === 'c' || key === 'C' || key === 'Shift') && !repeat) {

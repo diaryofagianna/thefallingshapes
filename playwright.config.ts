@@ -76,9 +76,9 @@ export default defineConfig({
   },
   projects,
   webServer: {
-    command: 'npx vite --port 4173 --host 127.0.0.1 --bypass-lock',
+    command: 'npm run build && npx vite preview --port 4173 --host 127.0.0.1',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
+    timeout: 60_000,
   },
 });

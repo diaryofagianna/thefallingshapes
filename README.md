@@ -2,6 +2,17 @@
 
 An atmospheric falling-shapes puzzle built for **diaryofagianna**.
 
+**[Play Live Demo](https://diaryofagianna.github.io/thefallingshapes/)**
+
+![la chute des formes gameplay preview](./public/og-preview.png)
+
+<details>
+<summary>Title screen preview</summary>
+
+![la chute des formes title screen](./docs/title-preview.png)
+
+</details>
+
 ## Gameplay & Design
 
 - **Modern Puzzle Mechanics**:

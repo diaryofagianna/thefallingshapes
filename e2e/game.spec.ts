@@ -286,22 +286,123 @@ test.describe('la chute des formes E2E', () => {
     }
   });
 
-  test('mobile viewport renders touch controls and responds to touch button release', async ({
+  test('focused slider and interactive controls ignore gameplay keyboard shortcuts', async ({
     page,
+    isMobile,
   }) => {
-    await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto('/?autostart=1');
+    test.skip(isMobile, 'Desktop SidePanel and range slider workflow');
 
+    await page.goto('/?autostart=1');
     await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
-    await expect(page.getByRole('button', { name: 'Shift left' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Shift right' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Rotate shape' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Soften drop' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Release hard drop' })).toBeVisible();
 
     const beforeCells = await getFilledCellCoords(page);
+    const beforeMinCol = Math.min(...beforeCells.map((c) => c.col));
+
+    // Focus an interactive SidePanel button while playing: arrows/C/M/P must not hijack it
+    const settingsBtn = page.getByRole('button', { name: 'settings' });
+    await settingsBtn.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('c');
+    await page.keyboard.press('p');
+    await page.keyboard.press('m');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+    await expect(page.getByTestId('hold-piece-preview')).toContainText('empty');
+    expect(Math.min(...(await getFilledCellCoords(page)).map((c) => c.col))).toBe(beforeMinCol);
+
+    // Focus a range slider during gameplay: arrow keys adjust slider without moving piece
+    await page.evaluate(() => {
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = '100';
+      slider.value = '50';
+      slider.id = 'e2e-test-slider';
+      document.body.appendChild(slider);
+      slider.focus();
+    });
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('c');
+    await page.keyboard.press(' ');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+    await expect(page.getByTestId('hold-piece-preview')).toContainText('empty');
+    expect(await readScore(page)).toBe(0);
+
+    // Settings volume slider responds to keyboard arrows cleanly
+    await settingsBtn.click();
+    const volumeSlider = page.getByLabel('volume');
+    await volumeSlider.focus();
+    const initialVolume = Number(await volumeSlider.inputValue());
+    await page.keyboard.press('ArrowLeft');
+    expect(Number(await volumeSlider.inputValue())).toBeLessThan(initialVolume);
+    await page.keyboard.press('Escape');
+  });
+
+  test('mobile viewport supports touch controls and keyboard navigation/activation', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
+
+    // External keyboard Enter starts game on mobile viewport
+    await page.keyboard.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+
+    const shiftLeftBtn = page.getByRole('button', { name: 'Shift left' });
+    const shiftRightBtn = page.getByRole('button', { name: 'Shift right' });
+    const rotateBtn = page.getByRole('button', { name: 'Rotate shape' });
+    const softDropBtn = page.getByRole('button', { name: 'Soften drop' });
+    const holdBtn = page.getByRole('button', { name: 'Hold shape' }).first();
+    const releaseBtn = page.getByRole('button', { name: 'Release hard drop' });
+
+    await expect(shiftLeftBtn).toBeVisible();
+    await expect(shiftRightBtn).toBeVisible();
+    await expect(rotateBtn).toBeVisible();
+    await expect(softDropBtn).toBeVisible();
+    await expect(releaseBtn).toBeVisible();
+
+    const startCells = await getFilledCellCoords(page);
+    const startMinCol = Math.min(...startCells.map((c) => c.col));
+
+    // Activate pointer-repeat Shift left via keyboard Enter
+    await shiftLeftBtn.focus();
+    await page.keyboard.press('Enter');
+    const afterKeyLeft = await getFilledCellCoords(page);
+    expect(Math.min(...afterKeyLeft.map((c) => c.col))).toBe(startMinCol - 1);
+
+    // Activate pointer-repeat Shift right via keyboard Space (must move right, NOT hard-drop)
+    await shiftRightBtn.focus();
+    await page.keyboard.press('Space');
+    const afterKeyRight = await getFilledCellCoords(page);
+    expect(Math.min(...afterKeyRight.map((c) => c.col))).toBe(startMinCol);
+    expect(afterKeyRight.length).toBe(4);
+
+    // Activate Soften drop via keyboard Enter
+    const startMaxRow = Math.max(...afterKeyRight.map((c) => c.row));
+    await softDropBtn.focus();
+    await page.keyboard.press('Enter');
+    const afterKeySoftDrop = await getFilledCellCoords(page);
+    expect(Math.max(...afterKeySoftDrop.map((c) => c.row))).toBeGreaterThanOrEqual(startMaxRow + 1);
+
+    // Activate Rotate shape & Hold shape via keyboard
+    await rotateBtn.focus();
+    await page.keyboard.press('Space');
+    await holdBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(holdBtn).toContainText(/·/);
+
+    // External keyboard pause/resume works on mobile viewport
+    await page.keyboard.press('p');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'paused');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('body')).toHaveAttribute('data-state', 'playing');
+
+    // Touch/click release hard drops the active piece
+    const beforeCells = await getFilledCellCoords(page);
     expect(beforeCells.length).toBe(4);
-    await page.getByRole('button', { name: 'Release hard drop' }).click();
+    await releaseBtn.click();
     const afterCells = await getFilledCellCoords(page);
     expect(afterCells.length).toBe(8);
     expect(Math.max(...afterCells.map((c) => c.row))).toBeGreaterThanOrEqual(17);

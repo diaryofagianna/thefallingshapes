@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 import { TETROMINOES } from '../game/engine';
 import type { GameStatus, TetrominoType } from '../game/types';
 
@@ -127,6 +130,7 @@ export function MobileControls({
     pointerId: number;
     target: HTMLButtonElement;
   } | null>(null);
+  const lastPointerUpAtRef = useRef<WeakMap<HTMLButtonElement, number>>(new WeakMap());
   const windowCleanupRef = useRef<(() => void) | null>(null);
 
   const stopRepeat = useCallback((pointerId?: number) => {
@@ -145,6 +149,7 @@ export function MobileControls({
     if (activePointerRef.current) {
       const { pointerId: activeId, target } = activePointerRef.current;
       activePointerRef.current = null;
+      lastPointerUpAtRef.current.set(target, performance.now());
       try {
         if (target.hasPointerCapture?.(activeId)) {
           target.releasePointerCapture(activeId);
@@ -233,6 +238,21 @@ export function MobileControls({
       if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) {
         stopRepeat(e.pointerId);
       }
+    },
+    onClick: (e: ReactMouseEvent<HTMLButtonElement>) => {
+      if (status !== 'playing') {
+        return;
+      }
+      const lastUpAt = lastPointerUpAtRef.current.get(e.currentTarget) ?? -Infinity;
+      const fromRecentPointer = performance.now() - lastUpAt < 120;
+      if (e.detail > 0 || fromRecentPointer) {
+        if (e.detail > 0) {
+          e.currentTarget.blur();
+        }
+        return;
+      }
+      onWakeAudio();
+      fn();
     },
     onBlur: () => stopRepeat(),
     onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault(),

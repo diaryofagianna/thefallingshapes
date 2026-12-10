@@ -19,6 +19,7 @@ import {
   isPieceGrounded,
 } from './game/engine';
 import {
+  isFormControlElement,
   isInteractiveTargetElement,
   resolveKeyboardAction,
 } from './game/keyboard';
@@ -598,6 +599,7 @@ export default function App() {
         hasBlockingModal,
         hasLocalModalOpen,
         isInteractiveTarget: isInteractiveTargetElement(e.target),
+        isFormControl: isFormControlElement(e.target),
       });
 
       if (action.preventDefault) {
