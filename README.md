@@ -63,6 +63,8 @@ VITE_BASE_PATH=/thefallingshapes/ npm run build
 
 When testing a subpath locally, serve `dist/` under that mount path (or use `npm run preview` with `--base`) and verify both `manifest.webmanifest` and `sw.js` resolve inside the subpath.
 
+To deploy automatically with `.github/workflows/deploy.yml`, open your repository on GitHub and go to **Settings → Pages → Build and deployment → Source**, then select **GitHub Actions**. Every push to `main` (or manual `workflow_dispatch`) builds with `VITE_BASE_PATH=/thefallingshapes/`, uploads `dist/` as a Pages artifact, and deploys it.
+
 ## Copyright
 
 © 2026 diaryofagianna. All rights reserved.
