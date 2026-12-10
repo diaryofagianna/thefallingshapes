@@ -1,20 +1,22 @@
-export function PoeticFooter() {
+interface PoeticFooterProps {
+  showOnMobile?: boolean;
+}
+
+export function PoeticFooter({ showOnMobile = false }: PoeticFooterProps) {
   return (
-    <footer className="text-center mt-5 pb-3 relative z-[2] max-md:hidden">
+    <footer
+      className={`text-center mt-5 pb-3 relative z-[2] ${
+        showOnMobile ? 'max-md:mt-3' : 'max-md:hidden'
+      }`}
+    >
       <div
-        className="text-[13px] italic"
-        style={{ fontFamily: 'var(--font-voice)', color: 'var(--reading-ink-muted)' }}
-      >
-        &ldquo;pour les moments qui restent.&rdquo;
-      </div>
-      <div
-        className="text-[17px] mt-1"
+        className="text-[10px] tracking-[0.03em]"
         style={{
-          fontFamily: 'var(--font-memory)',
-          color: 'var(--reading-ink)',
+          fontFamily: 'var(--font-present)',
+          color: 'var(--reading-ink-muted)',
         }}
       >
-        — the little gianna <span style={{ color: 'var(--brand-coral)' }}>✿</span>
+        © 2026 diaryofagianna. All rights reserved.
       </div>
     </footer>
   );

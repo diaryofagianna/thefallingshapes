@@ -772,7 +772,9 @@ export default function App() {
         </main>
       )}
 
-      {(!isCompactHeight || status === 'title') && <PoeticFooter />}
+      {(!isCompactHeight || status === 'title') && (
+        <PoeticFooter showOnMobile={status === 'title'} />
+      )}
       <OfflineBanner />
 
       <SettingsModal

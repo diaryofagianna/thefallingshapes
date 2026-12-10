@@ -180,10 +180,10 @@ export function StatsModal({ open, stats, onClose }: StatsModalProps) {
             )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-[#321E14]/15 flex items-center justify-between text-[11px] text-[#5F493C]">
+          <div className="mt-4 pt-3 border-t border-[#321E14]/15 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-[#5F493C]">
             <span className="italic">stored privately in your browser</span>
-            <span style={{ fontFamily: 'var(--font-present)' }}>
-              diaryofagianna
+            <span style={{ fontFamily: 'var(--font-present)' }} className="text-[10px]">
+              © 2026 diaryofagianna. All rights reserved.
             </span>
           </div>
         </div>

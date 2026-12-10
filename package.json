@@ -2,7 +2,7 @@
   "name": "la-chute-des-formes",
   "private": true,
   "version": "1.0.0",
-  "description": "la chute des formes ✿ the little gianna — an atmospheric falling-shapes puzzle.",
+  "description": "la chute des formes — an atmospheric falling-shapes puzzle.",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",

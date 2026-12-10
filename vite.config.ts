@@ -18,7 +18,7 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: './',
-          name: 'la chute des formes ✿ the little gianna',
+          name: 'la chute des formes',
           short_name: 'la chute',
           description: 'An atmospheric falling-block puzzle — a little moment of play in a quiet day.',
           theme_color: '#FAF0DC',

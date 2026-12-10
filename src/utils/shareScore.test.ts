@@ -9,8 +9,8 @@ test('buildShareScoreText formats summary cleanly with optional combo', () => {
     lines: 8,
     maxCombo: 1,
   });
-  assert.match(withoutCombo, /mode: zen · points: 1,200 · lines: 8/);
-  assert.doesNotMatch(withoutCombo, /best combo/);
+  assert.match(withoutCombo, /^la chute des formes\nmode: zen · points: 1,200 · lines: 8$/);
+  assert.doesNotMatch(withoutCombo, /best combo|little gianna|pour les moments/);
 
   const withCombo = buildShareScoreText({
     mode: 'marathon',

@@ -27,10 +27,9 @@ export function buildShareScoreText({
   maxCombo,
 }: ShareScoreSummaryInput): string {
   return [
-    'la chute des formes ✿ the little gianna',
+    'la chute des formes',
     `mode: ${mode} · points: ${score.toLocaleString()} · lines: ${lines}`,
     maxCombo >= 2 ? `best combo: ${maxCombo}×` : null,
-    '"pour les moments qui restent."',
   ]
     .filter(Boolean)
     .join('\n');
@@ -73,7 +72,7 @@ export async function shareScoreText(
 
   if (nav && typeof nav.share === 'function') {
     const payload = {
-      title: 'la chute des formes ✿ the little gianna',
+      title: 'la chute des formes',
       text,
     };
     const canShare =

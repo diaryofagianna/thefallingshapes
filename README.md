@@ -1,6 +1,6 @@
 # la chute des formes
 
-An atmospheric falling-shapes puzzle built for **diaryofagianna** — *“pour les moments qui restent.”*
+An atmospheric falling-shapes puzzle built for **diaryofagianna**.
 
 ## Gameplay & Design
 
@@ -62,3 +62,7 @@ VITE_BASE_PATH=/la-chute-des-formes/ npm run build
 ```
 
 When testing a subpath locally, serve `dist/` under that mount path (or use `npm run preview` with `--base`) and verify both `manifest.webmanifest` and `sw.js` resolve inside the subpath.
+
+## Copyright
+
+© 2026 diaryofagianna. All rights reserved.
