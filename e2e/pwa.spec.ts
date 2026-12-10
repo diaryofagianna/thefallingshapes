@@ -88,10 +88,10 @@ test.describe('PWA offline cache and deferred service worker update', () => {
 
       await page.evaluate(async () => {
         const reg = await navigator.serviceWorker.ready;
-        if (!reg.active) {
+        const worker = reg.active || reg.waiting || reg.installing;
+        if (worker && worker.state !== 'activated') {
           await new Promise<void>((resolve) => {
-            const worker = reg.installing || reg.waiting;
-            worker?.addEventListener('statechange', () => {
+            worker.addEventListener('statechange', () => {
               if (worker.state === 'activated') resolve();
             });
           });
@@ -105,8 +105,9 @@ test.describe('PWA offline cache and deferred service worker update', () => {
 
       await page.reload();
       await expect
-        .poll(() =>
-          page.evaluate(() => Boolean(navigator.serviceWorker.controller))
+        .poll(
+          () => page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
+          { message: 'expected Service Worker controller after reload' }
         )
         .toBe(true);
 
@@ -115,6 +116,12 @@ test.describe('PWA offline cache and deferred service worker update', () => {
       await page.reload();
       await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
       await expect(page.getByRole('heading', { name: 'the falling shapes' })).toBeVisible();
+
+      // Playwright Firefox blocks network under setOffline(true) without always flipping navigator.onLine on reload
+      const stillReportsOnline = await page.evaluate(() => navigator.onLine);
+      if (stillReportsOnline) {
+        await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+      }
       await expect(page.getByText('offline · saved locally')).toBeVisible();
 
       // Offline gameplay works and preserves persisted shape symbols
@@ -129,6 +136,11 @@ test.describe('PWA offline cache and deferred service worker update', () => {
 
       // 3. Come back online and publish a new SW version while actively playing
       await context.setOffline(false);
+      await page.evaluate(() => {
+        if (navigator.onLine) {
+          window.dispatchEvent(new Event('online'));
+        }
+      });
       await expect(page.getByText('offline · saved locally')).toBeHidden();
 
       testServer.bumpSwVersion();
@@ -139,11 +151,13 @@ test.describe('PWA offline cache and deferred service worker update', () => {
 
       // Wait for waiting SW to install
       await expect
-        .poll(() =>
-          page.evaluate(async () => {
-            const reg = await navigator.serviceWorker.getRegistration();
-            return Boolean(reg?.waiting);
-          })
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const reg = await navigator.serviceWorker.getRegistration();
+              return Boolean(reg?.waiting);
+            }),
+          { message: 'expected waiting Service Worker after update()' }
         )
         .toBe(true);
 
@@ -157,17 +171,19 @@ test.describe('PWA offline cache and deferred service worker update', () => {
 
       // Apply update -> reloads page cleanly with new SW active and saved settings intact
       await Promise.all([
-        page.waitForNavigation(),
+        page.waitForEvent('load'),
         page.getByRole('button', { name: 'refresh' }).click(),
       ]);
 
       await expect(page.locator('body')).toHaveAttribute('data-state', 'title');
       await expect
-        .poll(() =>
-          page.evaluate(async () => {
-            const reg = await navigator.serviceWorker.getRegistration();
-            return Boolean(reg?.active) && !reg?.waiting;
-          })
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const reg = await navigator.serviceWorker.getRegistration();
+              return Boolean(reg?.active) && !reg?.waiting;
+            }),
+          { message: 'expected updated Service Worker active with no waiting worker' }
         )
         .toBe(true);
 

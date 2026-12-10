@@ -57,18 +57,40 @@ const FORM_CONTROL_SELECTOR = [
   '[role="slider"]',
 ].join(', ');
 
-export function isInteractiveTargetElement(target: EventTarget | null): boolean {
-  if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
+export interface ElementLike {
+  matches(selector: string): boolean;
+  getAttribute(name: string): string | null;
+  closest(selector: string): ElementLike | null;
+}
+
+function isDisabledOrHiddenControl(el: ElementLike): boolean {
+  if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true') {
+    return true;
+  }
+  return Boolean(el.closest('[aria-hidden="true"]'));
+}
+
+function matchesActiveControl(target: unknown, selector: string): boolean {
+  if (
+    !target ||
+    typeof target !== 'object' ||
+    typeof (target as ElementLike).closest !== 'function'
+  ) {
     return false;
   }
-  return Boolean(target.closest(INTERACTIVE_SELECTOR));
+  const control = (target as ElementLike).closest(selector);
+  if (!control || isDisabledOrHiddenControl(control)) {
+    return false;
+  }
+  return true;
+}
+
+export function isInteractiveTargetElement(target: EventTarget | null): boolean {
+  return matchesActiveControl(target, INTERACTIVE_SELECTOR);
 }
 
 export function isFormControlElement(target: EventTarget | null): boolean {
-  if (!target || typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) {
-    return false;
-  }
-  return Boolean(target.closest(FORM_CONTROL_SELECTOR));
+  return matchesActiveControl(target, FORM_CONTROL_SELECTOR);
 }
 
 export function resolveKeyboardAction(

@@ -105,6 +105,19 @@ export function GameBoard({
       resumeBtnRef.current?.focus();
     } else if (status === 'gameover' && prevStatus !== 'gameover') {
       playAgainBtnRef.current?.focus();
+    } else if (
+      status === 'playing' &&
+      (prevStatus === 'paused' || prevStatus === 'gameover')
+    ) {
+      resumeBtnRef.current?.blur();
+      playAgainBtnRef.current?.blur();
+      if (
+        document.activeElement instanceof HTMLElement &&
+        (document.activeElement.closest('[data-testid="pause-indicator"]') ||
+          document.activeElement.closest('[data-testid="gameover-overlay"]'))
+      ) {
+        document.activeElement.blur();
+      }
     }
   }, [status]);
 

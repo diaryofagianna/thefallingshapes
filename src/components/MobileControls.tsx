@@ -43,7 +43,10 @@ export function MobileTopHud({
     >
       <button
         type="button"
-        onClick={onHold}
+        onClick={(e) => {
+          e.currentTarget.blur();
+          onHold();
+        }}
         disabled={!canHold || status !== 'playing'}
         aria-label="Hold shape"
         className={`${
@@ -331,7 +334,8 @@ export function MobileControls({
             disabled={gameplayDisabled}
             aria-label="Hold shape"
             className={`${btn} w-full text-[11px] bg-[#F5CAD9]`}
-            onClick={() => {
+            onClick={(e) => {
+              e.currentTarget.blur();
               onWakeAudio();
               onHold();
             }}
@@ -370,7 +374,8 @@ export function MobileControls({
           aria-label="Hold shape"
           className={`${btn} text-[11px] bg-[#F5CAD9]`}
           style={{ fontFamily: 'var(--font-present)' }}
-          onClick={() => {
+          onClick={(e) => {
+            e.currentTarget.blur();
             onWakeAudio();
             onHold();
           }}

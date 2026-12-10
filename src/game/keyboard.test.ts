@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  isFormControlElement,
+  isInteractiveTargetElement,
   resolveKeyboardAction,
+  type ElementLike,
   type KeyboardContext,
   type KeyboardEventLike,
 } from './keyboard';
@@ -250,4 +253,61 @@ test('blocking modals, defaultPrevented, and modifier chords are respected', () 
     resolveKeyboardAction(makeEvent({ key: 'ArrowLeft', altKey: true }), makeContext()).type,
     'none'
   );
+});
+
+function makeMockElement({
+  isButton = false,
+  isSlider = false,
+  disabled = false,
+  ariaDisabled = false,
+  insideAriaHidden = false,
+}: {
+  isButton?: boolean;
+  isSlider?: boolean;
+  disabled?: boolean;
+  ariaDisabled?: boolean;
+  insideAriaHidden?: boolean;
+} = {}): ElementLike {
+  const el: ElementLike = {
+    matches(selector: string) {
+      if (selector === ':disabled') return disabled;
+      return false;
+    },
+    getAttribute(name: string) {
+      if (name === 'aria-disabled') return ariaDisabled ? 'true' : null;
+      return null;
+    },
+    closest(selector: string) {
+      if (selector === '[aria-hidden="true"]') {
+        return insideAriaHidden ? el : null;
+      }
+      if (selector.startsWith('button')) {
+        return isButton || isSlider ? el : null;
+      }
+      if (selector.startsWith('input')) {
+        return isSlider ? el : null;
+      }
+      return null;
+    },
+  };
+  return el;
+}
+
+test('isInteractiveTargetElement and isFormControlElement ignore disabled and aria-hidden controls', () => {
+  const activeButton = makeMockElement({ isButton: true });
+  const disabledButton = makeMockElement({ isButton: true, disabled: true });
+  const ariaDisabledButton = makeMockElement({ isButton: true, ariaDisabled: true });
+  const hiddenOverlayButton = makeMockElement({ isButton: true, insideAriaHidden: true });
+  const activeSlider = makeMockElement({ isSlider: true });
+  const disabledSlider = makeMockElement({ isSlider: true, disabled: true });
+
+  assert.equal(isInteractiveTargetElement(activeButton as unknown as EventTarget), true);
+  assert.equal(isInteractiveTargetElement(disabledButton as unknown as EventTarget), false);
+  assert.equal(isInteractiveTargetElement(ariaDisabledButton as unknown as EventTarget), false);
+  assert.equal(isInteractiveTargetElement(hiddenOverlayButton as unknown as EventTarget), false);
+  assert.equal(isInteractiveTargetElement(null), false);
+
+  assert.equal(isFormControlElement(activeSlider as unknown as EventTarget), true);
+  assert.equal(isFormControlElement(disabledSlider as unknown as EventTarget), false);
+  assert.equal(isFormControlElement(activeButton as unknown as EventTarget), false);
 });
