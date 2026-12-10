@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#FAF0DC"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#321E14" stroke-width="10"/>
+  <rect x="48" y="48" width="416" height="416" rx="60" fill="none" stroke="#321E14" stroke-opacity="0.18" stroke-width="4"/>
+  <!-- Falling T-shape in brand coral & soft blush -->
+  <rect x="216" y="136" width="80" height="80" rx="14" fill="#F15F57" stroke="#321E14" stroke-width="6"/>
+  <rect x="136" y="216" width="80" height="80" rx="14" fill="#F15F57" stroke="#321E14" stroke-width="6"/>
+  <rect x="216" y="216" width="80" height="80" rx="14" fill="#FAB4B4" stroke="#321E14" stroke-width="6"/>
+  <rect x="296" y="216" width="80" height="80" rx="14" fill="#F15F57" stroke="#321E14" stroke-width="6"/>
+  <!-- Resting gentle shapes below in atmosphere palette -->
+  <rect x="136" y="316" width="80" height="60" rx="12" fill="#C3DCCA" stroke="#321E14" stroke-width="6"/>
+  <rect x="216" y="316" width="80" height="60" rx="12" fill="#FAD282" stroke="#321E14" stroke-width="6"/>
+  <rect x="296" y="316" width="80" height="60" rx="12" fill="#F5CAD9" stroke="#321E14" stroke-width="6"/>
+</svg>

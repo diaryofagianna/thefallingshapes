@@ -1,0 +1,346 @@
+@import "tailwindcss";
+
+:root {
+  --paper-cream: #FAF0DC;
+  --paper-well: #F2E5CB;
+  --reading-ink: #321E14;
+  --reading-ink-muted: #5F493C;
+  --brand-coral: #F15F57;
+  --soft-blush: #FAB4B4;
+  --daisy-butter: #FAD282;
+  --aurora-pink: #F5CAD9;
+  --aurora-mint: #C3DCCA;
+  --aurora-base: #E8EFCF;
+
+  --font-memory: 'Pinyon Script', cursive;
+  --font-voice: 'EB Garamond', serif;
+  --font-archive: 'Cormorant Garamond', serif;
+  --font-present: 'IBM Plex Mono', monospace;
+  --font-whisper: 'La Belle Aurore', cursive;
+  --eo: cubic-bezier(.16, 1, .3, 1);
+  --inout: cubic-bezier(.65, 0, .35, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background-color: var(--paper-cream);
+  font-family: var(--font-voice);
+  color: var(--reading-ink);
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(50, 30, 20, 0.2);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(50, 30, 20, 0.4);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(50, 30, 20, 0.2) transparent;
+}
+
+/* Atmospheric layers */
+.grain-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+.vignette-layer {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(50, 30, 20, 0.06) 100%);
+}
+
+.light-wash-layer {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 22% 18%, rgba(245, 202, 217, 0.35) 0%, transparent 48%),
+    radial-gradient(ellipse at 78% 82%, rgba(195, 220, 202, 0.32) 0%, transparent 50%),
+    radial-gradient(ellipse at 76% 20%, rgba(250, 210, 130, 0.18) 0%, transparent 42%);
+}
+
+.level-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(ellipse at center, rgba(241, 95, 87, 0.16) 0%, transparent 70%);
+  opacity: 0;
+}
+
+.level-flash.active {
+  animation: levelFlash 0.8s var(--eo) forwards;
+}
+
+@keyframes levelFlash {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.mote {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--soft-blush);
+  border-radius: 50%;
+  opacity: 0;
+  animation: floatMote 20s infinite ease-in-out;
+}
+
+@keyframes floatMote {
+  0% {
+    transform: translateY(100vh) translateX(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.45;
+  }
+  90% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-10vh) translateX(20px);
+    opacity: 0;
+  }
+}
+
+/* Framed Paper Card (matches Palette Card rounded-rect + Reading Ink outline) */
+.game-card {
+  background: var(--paper-cream);
+  border-radius: 30px;
+  padding: 7px;
+  border: 1.5px solid var(--reading-ink);
+  box-shadow: 0 22px 60px rgba(50, 30, 20, 0.1);
+  position: relative;
+}
+
+.game-inner {
+  background: var(--paper-cream);
+  border-radius: 22px;
+  padding: 18px;
+  border: 1px solid rgba(50, 30, 20, 0.18);
+  position: relative;
+}
+
+/* Board & Cells */
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 1px;
+  background: rgba(50, 30, 20, 0.14);
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.cell {
+  width: var(--cell-size, 24px);
+  height: var(--cell-size, 24px);
+  background: var(--paper-well);
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--cell-size, 24px) * 0.48);
+  line-height: 1;
+  user-select: none;
+}
+
+.cell.filled {
+  border-radius: 3px;
+  border: 1px solid rgba(50, 30, 20, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  color: var(--reading-ink);
+}
+
+.cell.grounded {
+  box-shadow: inset 0 0 0 1.5px var(--brand-coral);
+}
+
+.cell.spawn {
+  animation: cellSpawn 0.2s var(--eo) both;
+}
+
+@keyframes cellSpawn {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.cell.land {
+  animation: cellLand 0.25s var(--eo) both;
+}
+
+@keyframes cellLand {
+  0% { transform: scale(1); }
+  40% { transform: scaleY(1.12) scaleX(0.92); }
+  100% { transform: scale(1); }
+}
+
+.cell.i { background: var(--aurora-mint); }
+.cell.o { background: var(--daisy-butter); }
+.cell.t { background: var(--aurora-pink); }
+.cell.s { background: var(--aurora-base); }
+.cell.z { background: var(--soft-blush); }
+.cell.j { background: var(--brand-coral); }
+.cell.l { background: var(--reading-ink); color: var(--paper-cream); border-color: rgba(250, 240, 220, 0.25); }
+.cell.ghost {
+  background: rgba(50, 30, 20, 0.08);
+  border: 1px dashed rgba(50, 30, 20, 0.32);
+}
+
+.cell.clearing {
+  animation: lineClear 0.38s var(--eo) forwards;
+}
+
+@keyframes lineClear {
+  0% { transform: scaleY(1); opacity: 1; }
+  30% { transform: scaleY(1.08) scaleX(1.02); opacity: 0.9; filter: brightness(1.08); }
+  100% { transform: scaleX(0) scaleY(0); opacity: 0; }
+}
+
+/* Mini preview cell */
+.preview-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: transparent;
+}
+.preview-cell.filled {
+  border: 1px solid rgba(50, 30, 20, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.preview-cell.i { background: var(--aurora-mint); }
+.preview-cell.o { background: var(--daisy-butter); }
+.preview-cell.t { background: var(--aurora-pink); }
+.preview-cell.s { background: var(--aurora-base); }
+.preview-cell.z { background: var(--soft-blush); }
+.preview-cell.j { background: var(--brand-coral); }
+.preview-cell.l { background: var(--reading-ink); }
+
+/* Particles & Score Popups */
+.particle {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 20;
+  animation: particleFly var(--dur, 0.7s) ease-out forwards;
+}
+
+@keyframes particleFly {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0); }
+}
+
+.score-popup {
+  position: absolute;
+  font-family: var(--font-archive);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--reading-ink);
+  pointer-events: none;
+  animation: scoreFloat 1.1s var(--eo) forwards;
+  z-index: 20;
+  text-shadow: 0 1px 8px rgba(250, 240, 220, 0.95);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.score-popup.tetris {
+  color: var(--brand-coral);
+  font-size: 21px;
+}
+
+@keyframes scoreFloat {
+  0% { transform: translateY(0) scale(0.7); opacity: 0; }
+  15% { opacity: 1; transform: translateY(-8px) scale(1.1); }
+  100% { transform: translateY(-55px) scale(1); opacity: 0; }
+}
+
+.lb-row.new-entry {
+  background: rgba(241, 95, 87, 0.14);
+  color: var(--reading-ink);
+  animation: newEntry 0.5s var(--eo);
+}
+
+@keyframes newEntry {
+  from { transform: scale(0.9); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* Side panel framing */
+.panel-card {
+  background: var(--paper-cream);
+  border-radius: 16px;
+  border: 1px solid var(--reading-ink);
+  box-shadow: 0 8px 22px rgba(50, 30, 20, 0.06);
+}
+
+.panel-inner {
+  background: var(--paper-cream);
+  border-radius: 15px;
+  padding: 11px 12px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .game-card {
+    border-radius: 24px;
+    padding: 5px;
+  }
+  .game-inner {
+    border-radius: 18px;
+    padding: 12px;
+  }
+}
+
+.reduce-motion .mote,
+.reduce-motion .cell.spawn,
+.reduce-motion .cell.land,
+.reduce-motion .cell.clearing,
+.reduce-motion .particle,
+.reduce-motion .score-popup,
+.reduce-motion .level-flash.active {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mote,
+  .cell.spawn,
+  .cell.land,
+  .cell.clearing,
+  .particle,
+  .score-popup,
+  .level-flash.active {
+    animation: none !important;
+  }
+}
