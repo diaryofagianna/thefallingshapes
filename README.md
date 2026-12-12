@@ -3,18 +3,30 @@
 > *An atmospheric falling-block puzzle — a little moment of play in a quiet day.*
 
 <p align="center">
-  <img src="public/og-preview.png" alt="la chute des formes — gameplay board on warm cream paper with stacked geometric shapes" width="100%" />
+  <img src="docs/cover.png" alt="la chute des formes — the falling shapes editorial cover banner" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://diaryofagianna.github.io/thefallingshapes/"><strong>✦ Open Live Demo</strong></a>
+  <a href="https://diaryofagianna.github.io/thefallingshapes/">
+    <img src="https://img.shields.io/badge/✦_Official_Live_Demo-Play_Now-F15F57?style=for-the-badge&labelColor=321E14" alt="Open Official Live Demo" />
+  </a>
+  <a href="https://github.com/diaryofagianna/thefallingshapes/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/diaryofagianna/thefallingshapes/ci.yml?style=for-the-badge&label=CI&color=C3DCCA&labelColor=321E14" alt="CI status" />
+  </a>
+  <img src="https://img.shields.io/badge/PWA-Offline_Ready-FAD282?style=for-the-badge&labelColor=321E14" alt="Offline Ready PWA" />
+</p>
+
+<p align="center">
+  <a href="https://diaryofagianna.github.io/thefallingshapes/"><strong>Official Demo</strong></a>
   &nbsp;·&nbsp;
-  <a href="#preview">Preview</a>
+  <a href="#preview">Gameplay GIF &amp; Previews</a>
   &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
   <a href="#getting-started">Getting Started</a>
 </p>
+
+> **Official Live Demo:** **[https://diaryofagianna.github.io/thefallingshapes/](https://diaryofagianna.github.io/thefallingshapes/)** — playable directly in desktop and mobile browsers, or installable as an offline PWA.
 
 **la chute des formes** is a quiet, tactile falling-shapes puzzle built for browser and mobile play with warm editorial typography, synthesized Web Audio chimes, and offline PWA support. Designed as a contemplative break rather than an arcade rush, it pairs Guideline puzzle mechanics with two distinct paces—Marathon and Zen—and keeps all scores and preferences private in your browser.
 
@@ -22,10 +34,20 @@
 
 ## Preview
 
+### Gameplay in motion
+
 <p align="center">
-  <img src="public/og-preview.png" alt="la chute des formes — desktop gameplay board, hold slot, next queue, and score ledger" width="760" />
+  <img src="docs/gameplay-demo.gif" alt="la chute des formes — short gameplay loop showing title screen, piece rotation, hold queue, ghost shadow, and drops" width="760" />
   <br />
-  <em>Main gameplay board featuring the framed paper ledger, hold &amp; next queues, landing shadow, and pastel geometric pieces.</em>
+  <em>Live capture: starting Marathon mode, rotating &amp; holding shapes, aligning with the landing shadow, and dropping pieces onto the warm cream grid.</em>
+</p>
+
+### Screenshots & social preview
+
+<p align="center">
+  <img src="public/og-preview.png" alt="la chute des formes — social share preview card featuring title typography and live gameplay board" width="760" />
+  <br />
+  <em>OpenGraph &amp; link-sharing preview (<code>public/og-preview.png</code>) paired with the active desktop ledger, hold slot, and next queue.</em>
 </p>
 
 <p align="center">
@@ -127,9 +149,9 @@ Rooted in a warm stationery palette—cream paper surfaces, fine dark-espresso i
 ```text
 thefallingshapes/
 ├── .github/workflows/    # CI verification and GitHub Pages deployment workflows
-├── docs/                 # Title screen preview asset
+├── docs/                 # Cover banner, gameplay demo GIF, and title screen preview
 ├── e2e/                  # Playwright gameplay and PWA offline E2E specs
-├── public/               # App icons, OG preview image, and PWA manifest icons
+├── public/               # App icons, OG social preview (1200x630), and PWA icons
 ├── src/
 │   ├── components/       # TitleScreen, GameBoard, SidePanel, MobileControls, modals, banners
 │   ├── game/             # Pure engine, SRS kicks, session lifecycle, keyboard resolver, audio, store
@@ -138,7 +160,7 @@ thefallingshapes/
 │   ├── App.tsx           # Top-level game loop, timers, state synchronization, and overlays
 │   ├── index.css         # Theme variables, paper card geometry, board grid, and animations
 │   └── main.tsx          # React entry point
-├── index.html            # Meta tags, OpenGraph data, Google Fonts, and root mount
+├── index.html            # Meta tags, OpenGraph/Twitter social cards, JSON-LD, Google Fonts
 ├── playwright.config.ts  # Cross-browser Chromium, Firefox, and WebKit test config
 └── vite.config.ts        # Vite, Tailwind CSS v4, and VitePWA configuration
 ```
